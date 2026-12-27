@@ -329,7 +329,7 @@ function ChallengeRiders({ title, round, lang, videos }) {
             {/* On phones the class moves above the time */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px 10px', alignItems: 'center', justifyContent: 'flex-end' }}>
               {cls && (
-                <span title={`${r.pct.toFixed(1)}%`} style={{ background: c.bg, color: c.text, border: `1px solid ${c.border}`, borderRadius: 6, padding: '2px 7px', fontSize: 11, fontWeight: 700 }}>{cls}</span>
+                <span title={`${r.pct.toFixed(1)}%`} style={{ background: c.bg, color: c.text, border: `1px solid ${c.border}`, borderRadius: 6, width: 32, boxSizing: 'border-box', textAlign: 'center', padding: '2px 0', fontSize: 11, fontWeight: 700 }}>{cls}</span>
               )}
               <span style={{ width: 66, textAlign: 'right', fontWeight: 800, fontSize: 15, color: GOLD, fontVariantNumeric: 'tabular-nums' }}>{r.finalTimeStr}</span>
             </div>
