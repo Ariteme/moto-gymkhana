@@ -1,4 +1,4 @@
-import { CLUB_INFO, INSTAGRAM_URL, SPOTS } from '@/lib/clubInfo'
+import { CLUB_INFO, INSTAGRAM_URL, WHATSAPP_URL } from '@/lib/clubInfo'
 
 const CARD = '#101821', BORDER = '#1a2840', GREEN = '#00ff99', TEXT = '#dce8f4', MUTED = '#7a90a8'
 const heading = { fontSize: 11, color: MUTED, letterSpacing: 2, textTransform: 'uppercase' }
@@ -9,7 +9,7 @@ const button = {
   color: TEXT, fontSize: 13, fontWeight: 600, lineHeight: 1.3,
 }
 const COMMUNITY = [
-  { label: 'WhatsApp', url: 'https://wa.me/972547263700?text=Hi%2C+I%27d+like+to+join+the+Moto+Gymkhana+WhatsApp+group' },
+  { label: 'WhatsApp', url: WHATSAPP_URL },
   { label: 'Instagram', url: INSTAGRAM_URL },
   { label: 'Facebook', url: 'https://www.facebook.com/groups/1413998699183513/?ref=share&mibextid=NSMWBT' },
 ]
@@ -27,25 +27,26 @@ export default function ClubInfo({ lang }) {
 
       <div style={{ ...card, padding: '4px 14px' }}>
         {info.schedule.map((s, i) => (
-          <div key={s.day + s.time} style={{ display: 'grid', gridTemplateColumns: '28px 92px 1fr', gap: 10, padding: '9px 0', borderTop: i ? `1px solid ${BORDER}` : 'none' }}>
+          <div key={s.day + s.time} style={{
+            display: 'grid', gridTemplateColumns: '24px 90px minmax(80px, 1fr) auto', columnGap: 8, alignItems: 'center',
+            padding: '9px 0', borderTop: i ? `1px solid ${BORDER}` : 'none',
+          }}>
             <span style={{ color: MUTED }}>{s.day}</span>
             <span style={{ fontWeight: 700, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{s.time}</span>
-            <span>
-              {s.place}
-              {s.note && <span style={{ display: 'block', color: MUTED, fontSize: 12 }}>{s.note}</span>}
-            </span>
+            <span>{s.place}</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end' }}>
+              {s.spots.map(spot => (
+                <LinkButton key={spot.url} url={spot.url} style={{ width: 98, padding: '5px 2px', borderRadius: 8, color: GREEN, background: 'rgba(0,255,153,0.06)', border: `1px solid ${GREEN}40` }}>
+                  {spot[lang].name}
+                  <span style={{ display: 'block', color: MUTED, fontSize: 11, fontWeight: 400 }}>{spot[lang].area} · Waze</span>
+                </LinkButton>
+              ))}
+            </div>
+            {s.note && <span style={{ gridColumn: '3 / -1', color: MUTED, fontSize: 12, marginTop: 4 }}>{s.note}</span>}
           </div>
         ))}
       </div>
 
-      <div style={threeColumns}>
-        {SPOTS.map(s => (
-          <LinkButton key={s.url} url={s.url} style={{ color: GREEN, background: 'rgba(0,255,153,0.06)', border: `1px solid ${GREEN}40` }}>
-            {s[lang].name}
-            <span style={{ display: 'block', color: MUTED, fontSize: 11, fontWeight: 400 }}>{s[lang].area} · Waze</span>
-          </LinkButton>
-        ))}
-      </div>
       <div style={{ color: MUTED, fontSize: 12 }}>{info.changes} {info.spotsOther}</div>
 
       <details style={card}>
