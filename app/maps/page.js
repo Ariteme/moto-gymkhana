@@ -6,7 +6,9 @@ import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { useLang, LangSwitcher } from '@/lib/LangContext'
 import UserMenu from '@/app/components/UserMenu'
-import PlanImage from '@/app/components/PlanImage'
+import PlanImage, { OLC_CROP } from '@/app/components/PlanImage'
+import { CompareBtn, YtPlayBtn, useRunVideos, ytId } from '@/app/components/RunVideos'
+import { olcTitle } from '@/lib/olc'
 import { roundTitle } from '@/lib/westpistards.mjs'
 import { i18n } from '@/lib/i18n'
 import { BASE_FIGURES, isBaseFigure, calcClass, CLASS_COLORS } from '@/lib/gymkhana'
@@ -26,32 +28,8 @@ const CLS_THRESHOLDS = [
   [130, 'D1'], [140, 'D2'], [150, 'D3'], [160, 'D4'],
 ]
 
-function ytId(url) {
-  if (!url) return null
-  if (url.includes('watch?v=')) return url.split('v=')[1].split('&')[0]
-  if (url.includes('youtu.be/')) return url.split('youtu.be/')[1].split('?')[0]
-  if (url.includes('/shorts/')) return url.split('/shorts/')[1].split('?')[0]
-  return null
-}
-
-function YtPlayBtn({ onClick }) {
-  return (
-    <button onClick={onClick} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'inline-flex', lineHeight: 1 }}>
-      <svg width="30" height="21" viewBox="0 0 34 24" xmlns="http://www.w3.org/2000/svg" style={{ opacity: 0.6 }}>
-        <rect width="34" height="24" rx="6" fill="#FF0000" />
-        <path d="M14 8L23 12L14 16V8Z" fill="white" />
-      </svg>
-    </button>
-  )
-}
-
 function fmtDate(str) {
   return new Date(str).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
-function daysStatus(endStr) {
-  const left = Math.ceil((new Date(endStr) - Date.now()) / 86400000)
-  return left > 0 ? `${left}d left` : 'ended'
 }
 
 function fmtSec(s) {
@@ -68,7 +46,7 @@ export default function MapsPage() {
   const [olcRound, setOlcRound] = useState(null)
   const [olcResults, setOlcResults] = useState(null)
   const [wp, setWp] = useState(null)
-  const [modalVideo, setModalVideo] = useState(null)
+  const { listProps, overlays } = useRunVideos(lang)
   const [figures, setFigures] = useState({ maps: BASE_FIGURES })
   const [figureStats, setFigureStats] = useState({})
   const [images, setImages] = useState({})
@@ -170,8 +148,8 @@ export default function MapsPage() {
 
             {(olcRound || wp) && (
               <Section title={T.online_challenges}>
-                {olcRound && <OlcCard round={olcRound} results={olcResults} lang={lang} onVideoClick={setModalVideo} />}
-                {wp && <WestPistardsCard data={wp} lang={lang} onVideoClick={setModalVideo} />}
+                {olcRound && <OlcCard round={olcRound} results={olcResults} lang={lang} videos={listProps} />}
+                {wp && <WestPistardsCard data={wp} lang={lang} videos={listProps} />}
               </Section>
             )}
 
@@ -187,13 +165,7 @@ export default function MapsPage() {
       </div>
     </div>
 
-    {modalVideo && (
-      <div onClick={() => setModalVideo(null)} style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.94)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: 16 }}>
-        <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 900, aspectRatio: '16/9', borderRadius: 12, overflow: 'hidden' }}>
-          <iframe width="100%" height="100%" src={`https://www.youtube.com/embed/${modalVideo}?autoplay=1`} allow="autoplay; encrypted-media; fullscreen" allowFullScreen style={{ border: 'none', display: 'block' }} />
-        </div>
-      </div>
-    )}
+    {overlays}
     </>
   )
 }
@@ -325,71 +297,9 @@ function GymkhanaClassMapCard({ map, localStats, lang }) {
   )
 }
 
-function OlcCard({ round, results, lang, onVideoClick }) {
-  const il = results?.ilRiders ?? []
-  const total = results?.totalRiders ?? 0
-  return (
-    <div style={{ background: CARD, borderRadius: 16, overflow: 'hidden', border: `2px solid ${BLUE}30` }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {round.mapUrl && <img src={round.mapUrl} alt={round.name} style={{ width: '100%', display: 'block' }} />}
-      <div style={{ padding: '14px 16px 16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-          <div style={{ fontWeight: 800, fontSize: 17, color: TEXT, flex: 1 }}>🌍 {round.name}</div>
-          {round.isCurrent && (
-            <span style={{ background: 'rgba(0,255,153,0.15)', color: GREEN, border: `1px solid ${GREEN}40`, borderRadius: 20, padding: '2px 8px', fontSize: 11, fontWeight: 700 }}>
-              LIVE
-            </span>
-          )}
-        </div>
-        <div style={{ fontSize: 12, color: MUTED, marginBottom: 14 }}>
-          {fmtDate(round.startDate)} – {fmtDate(round.endDate)} · {daysStatus(round.endDate)}
-        </div>
-
-        {results === null ? (
-          <div style={{ color: MUTED, fontSize: 13, marginBottom: 14 }}>{lang === 'ru' ? 'Загрузка…' : 'Loading…'}</div>
-        ) : results.error ? (
-          <div style={{ color: MUTED, fontSize: 13, marginBottom: 14 }}>{lang === 'ru' ? 'Не удалось загрузить результаты' : 'Could not load results'}</div>
-        ) : il.length === 0 ? (
-          <div style={{ color: MUTED, fontSize: 13, marginBottom: 14 }}>
-            {lang === 'ru' ? 'Израильских гонщиков пока нет' : 'No Israeli riders yet'}
-          </div>
-        ) : (
-          <div style={{ marginBottom: 14 }}>
-            <div style={{ fontSize: 10, color: MUTED, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 8 }}>
-              🇮🇱 {il.length} {lang === 'ru' ? 'израильских из' : 'Israeli of'} {total} {lang === 'ru' ? 'глобально' : 'globally'}
-            </div>
-            {il.slice(0, 3).map(r => (
-              <div key={r.olcRiderId} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}>
-                <span style={{ fontSize: 11, color: MUTED, width: 44, flexShrink: 0 }}>#{r.rank}/{total}</span>
-                <span style={{ flex: 1, fontSize: 13, color: TEXT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span>
-                {r.youtubeUrl && (
-                  <YtPlayBtn onClick={() => { const id = ytId(r.youtubeUrl); if (id) onVideoClick(id) }} />
-                )}
-                <span style={{ color: GOLD, fontWeight: 700, fontSize: 13, flexShrink: 0 }}>{r.finalTimeStr}</span>
-              </div>
-            ))}
-            {il.length > 3 && (
-              <div style={{ fontSize: 12, color: MUTED, marginTop: 4 }}>+{il.length - 3} more…</div>
-            )}
-          </div>
-        )}
-
-        <Link href="/?map=__OLC__" style={{
-          display: 'inline-flex', alignItems: 'center', gap: 6,
-          padding: '8px 16px', borderRadius: 8,
-          background: 'rgba(26,92,255,0.08)', border: `1px solid ${BLUE}50`,
-          color: BLUE, fontSize: 13, fontWeight: 600, textDecoration: 'none',
-        }}>
-          {lang === 'ru' ? 'Все результаты OLC →' : 'Full OLC standings →'}
-        </Link>
-      </div>
-    </div>
-  )
-}
-
 const statLabel = { fontSize: 10, color: MUTED, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 3 }
 
-function WpRiders({ title, round, lang, onVideoClick }) {
+function ChallengeRiders({ title, round, lang, videos }) {
   const { ilRiders, totalRiders } = round
   const ru = lang === 'ru'
   return (
@@ -405,20 +315,24 @@ function WpRiders({ title, round, lang, onVideoClick }) {
         const cls = r.pct ? calcClass(r.pct, 100) : null
         const c = CLASS_COLORS[cls]
         return (
-          <div key={`${r.rank}-${r.name}`} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderTop: i ? `1px solid ${BORDER}` : 'none' }}>
+          <div key={`${r.rank}-${r.name}`} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '7px 0', borderTop: i ? `1px solid ${BORDER}` : 'none' }}>
             <div style={{ width: 30, flexShrink: 0, textAlign: 'center' }}>
               <div style={{ fontWeight: 800, fontSize: 16, lineHeight: 1.1 }}>{r.rank}</div>
               <div style={{ fontSize: 10, color: MUTED }}>/{totalRiders}</div>
             </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ flex: '1 0 96px', minWidth: 0 }}>
               <div style={{ fontWeight: 600, fontSize: 14, lineHeight: 1.25 }}>{r.name}</div>
               <div style={{ fontSize: 11, color: MUTED, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.bike}</div>
             </div>
-            {videoId && <YtPlayBtn onClick={() => onVideoClick(videoId)} />}
-            {cls && (
-              <span title={`${r.pct.toFixed(1)}%`} style={{ background: c.bg, color: c.text, border: `1px solid ${c.border}`, borderRadius: 6, padding: '2px 7px', fontSize: 11, fontWeight: 700 }}>{cls}</span>
-            )}
-            <span style={{ width: 66, textAlign: 'right', fontWeight: 800, fontSize: 15, color: GOLD, fontVariantNumeric: 'tabular-nums' }}>{r.finalTimeStr}</span>
+            {videoId && <YtPlayBtn onClick={() => videos.onPlay(videoId)} />}
+            {videoId && <CompareBtn active={videos.compareVideos.some(v => v.id === videoId)} onClick={() => videos.onCompare(videoId, r.name, r.finalTimeStr)} />}
+            {/* On phones the class moves above the time */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px 10px', alignItems: 'center', justifyContent: 'flex-end' }}>
+              {cls && (
+                <span title={`${r.pct.toFixed(1)}%`} style={{ background: c.bg, color: c.text, border: `1px solid ${c.border}`, borderRadius: 6, padding: '2px 7px', fontSize: 11, fontWeight: 700 }}>{cls}</span>
+              )}
+              <span style={{ width: 66, textAlign: 'right', fontWeight: 800, fontSize: 15, color: GOLD, fontVariantNumeric: 'tabular-nums' }}>{r.finalTimeStr}</span>
+            </div>
           </div>
         )
       })}
@@ -426,67 +340,87 @@ function WpRiders({ title, round, lang, onVideoClick }) {
   )
 }
 
-function WestPistardsCard({ data, lang, onVideoClick }) {
-  const { current, permanent, stale, fetchedAt } = data
+// One look for every online challenge. `end` is the last day, as "2026-12-31 23:59".
+function ChallengeCard({ title, live, poster, crop, results, end, viewHref, tableUrl, joinUrl, footnote, lang, children }) {
   const ru = lang === 'ru'
-  const deadline = current.deadline?.replace(' ', 'T')
   const button = {
     display: 'inline-flex', alignItems: 'center', padding: '8px 16px', borderRadius: 8,
     border: `1px solid ${BORDER}`, color: TEXT, fontSize: 13, fontWeight: 600, textDecoration: 'none',
   }
+  const stats = [
+    results?.leaderTimeStr && [ru ? 'Лучшее время' : 'Leader', results.leaderTimeStr, GOLD],
+    results?.totalRiders > 0 && [ru ? 'Участников' : 'Riders', results.totalRiders],
+    end && [
+      live ? (ru ? 'Открыт до' : 'Open until') : (ru ? 'Завершён' : 'Ended'),
+      new Date(end.replace(' ', 'T')).toLocaleDateString(ru ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'short' }),
+    ],
+  ].filter(Boolean)
   return (
     <div style={{ background: CARD, borderRadius: 16, overflow: 'hidden', border: `1px solid ${BORDER}` }}>
-      <PlanImage src={current.planUrl} alt={`West Pistards ${roundTitle(current.name)}`} title={ru ? 'Открыть афишу целиком' : 'Open the full poster'} />
+      {poster && <PlanImage src={poster} crop={crop} alt={title} title={ru ? 'Открыть афишу целиком' : 'Open the full poster'} />}
       <div style={{ padding: '14px 16px 16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-          <div style={{ fontWeight: 800, fontSize: 17, color: TEXT, flex: 1 }}>West Pistards {roundTitle(current.name)}</div>
-          {current.isOpen && (
+          <div style={{ fontWeight: 800, fontSize: 17, color: TEXT, flex: 1 }}>{title}</div>
+          {live && (
             <span style={{ background: 'rgba(0,255,153,0.15)', color: GREEN, border: `1px solid ${GREEN}40`, borderRadius: 20, padding: '2px 8px', fontSize: 11, fontWeight: 700 }}>LIVE</span>
           )}
         </div>
-
-        <div style={{ display: 'flex', gap: '12px 24px', marginBottom: 14, flexWrap: 'wrap' }}>
-          {current.leaderTimeStr && (
-            <div>
-              <div style={statLabel}>{ru ? 'Лучшее время' : 'Leader'}</div>
-              <div style={{ color: GOLD, fontWeight: 800, fontSize: 22, lineHeight: 1 }}>{current.leaderTimeStr}</div>
+        <div style={{ display: 'flex', gap: '12px clamp(14px, 4vw, 24px)', marginBottom: 14, flexWrap: 'wrap' }}>
+          {stats.map(([label, value, color]) => (
+            <div key={label}>
+              <div style={statLabel}>{label}</div>
+              <div style={{ color, fontWeight: color ? 800 : 700, fontSize: 22, lineHeight: 1 }}>{value}</div>
             </div>
-          )}
-          <div>
-            <div style={statLabel}>{ru ? 'Участников' : 'Riders'}</div>
-            <div style={{ fontWeight: 700, fontSize: 22, lineHeight: 1 }}>{current.totalRiders}</div>
-          </div>
-          {deadline && (
-            <div>
-              <div style={statLabel}>{ru ? 'Приём заездов до' : 'Open until'}</div>
-              <div style={{ fontWeight: 700, fontSize: 22, lineHeight: 1 }}>
-                {new Date(deadline).toLocaleDateString(ru ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'short' })}
-              </div>
-            </div>
-          )}
+          ))}
         </div>
 
-        <WpRiders title={ru ? 'Израильские гонщики' : 'Israeli riders'} round={current} lang={lang} onVideoClick={onVideoClick} />
-        {permanent && (
-          <WpRiders title={ru ? 'Постоянный зачёт GP8' : 'GP8, always open'} round={permanent} lang={lang} onVideoClick={onVideoClick} />
-        )}
+        {children}
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Link href="/?map=__WP__" style={{ ...button, background: 'rgba(0,255,153,0.08)', border: `1px solid ${GREEN}50`, color: GREEN }}>
+          <Link href={viewHref} style={{ ...button, background: 'rgba(0,255,153,0.08)', border: `1px solid ${GREEN}50`, color: GREEN }}>
             {ru ? 'Израильтяне →' : 'Israeli riders →'}
           </Link>
-          <a href={current.url} target="_blank" rel="noopener noreferrer" style={button}>{ru ? 'Полная таблица ↗' : 'Full standings ↗'}</a>
-          {current.isOpen && (
-            <a href={new URL('/register', current.url).href} target="_blank" rel="noopener noreferrer" style={button}>{ru ? 'Участвовать ↗' : 'Take part ↗'}</a>
+          <a href={tableUrl} target="_blank" rel="noopener noreferrer" style={button}>{ru ? 'Полная таблица ↗' : 'Full standings ↗'}</a>
+          {live && (
+            <a href={joinUrl} target="_blank" rel="noopener noreferrer" style={button}>{ru ? 'Участвовать ↗' : 'Take part ↗'}</a>
           )}
         </div>
-        {stale && (
-          <div style={{ fontSize: 11, color: MUTED, marginTop: 10 }}>
-            {ru ? 'Сайт организатора недоступен, данные от' : 'Organiser’s site is unavailable, data from'} {fmtDate(fetchedAt)}
-          </div>
-        )}
+        {footnote && <div style={{ fontSize: 11, color: MUTED, marginTop: 10 }}>{footnote}</div>}
       </div>
     </div>
+  )
+}
+
+function OlcCard({ round, results, lang, videos }) {
+  const ru = lang === 'ru'
+  return (
+    <ChallengeCard title={olcTitle(round)} live={round.isCurrent} poster={round.mapUrl} crop={OLC_CROP}
+      results={results} end={round.endDate} lang={lang}
+      viewHref="/?map=__OLC__" tableUrl={round.url} joinUrl="https://mgym.fun/online/">
+      {results?.ilRiders ? (
+        <ChallengeRiders title={ru ? 'Израильские гонщики' : 'Israeli riders'} round={results} lang={lang} videos={videos} />
+      ) : (
+        <div style={{ color: MUTED, fontSize: 13, marginBottom: 14 }}>
+          {results ? (ru ? 'Не удалось загрузить результаты' : 'Could not load results') : (ru ? 'Загрузка…' : 'Loading…')}
+        </div>
+      )}
+    </ChallengeCard>
+  )
+}
+
+function WestPistardsCard({ data, lang, videos }) {
+  const { current, permanent, stale, fetchedAt } = data
+  const ru = lang === 'ru'
+  return (
+    <ChallengeCard title={`West Pistards ${roundTitle(current.name)}`} live={current.isOpen} poster={current.planUrl}
+      results={current} end={current.deadline} lang={lang}
+      viewHref="/?map=__WP__" tableUrl={current.url} joinUrl={new URL('/register', current.url).href}
+      footnote={stale && `${ru ? 'Сайт организатора недоступен, данные от' : 'Organiser’s site is unavailable, data from'} ${fmtDate(fetchedAt)}`}>
+      <ChallengeRiders title={ru ? 'Израильские гонщики' : 'Israeli riders'} round={current} lang={lang} videos={videos} />
+      {permanent && (
+        <ChallengeRiders title={ru ? 'Постоянный зачёт GP8' : 'GP8, always open'} round={permanent} lang={lang} videos={videos} />
+      )}
+    </ChallengeCard>
   )
 }
 
