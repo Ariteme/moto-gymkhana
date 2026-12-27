@@ -62,7 +62,7 @@ function levenshtein(a, b) {
 export default function Submit() {
   const { lang } = useLang()
   const T = i18n[lang]
-  const [form, setForm] = useState({ name: '', number: '', bikeModel: '', map: '', time: '', youtube: '' })
+  const [form, setForm] = useState({ name: '', bikeModel: '', map: '', time: '', youtube: '' })
 
   const [allRiders, setAllRiders] = useState([])
   const [riderSuggestions, setRiderSuggestions] = useState([])
@@ -136,11 +136,9 @@ export default function Submit() {
       if (existing) {
         rider = existing
       } else {
-        const insertData = { name: form.name.trim() }
-        if (form.number) insertData.number = parseInt(form.number, 10)
         const { data: newRider, error } = await supabase
           .from('riders')
-          .insert([insertData])
+          .insert([{ name: form.name.trim() }])
           .select().single()
         if (error) { alert('Failed to create rider: ' + error.message); return }
         rider = newRider
@@ -157,7 +155,7 @@ export default function Submit() {
       if (error) { alert('Failed to submit result: ' + error.message); return }
 
       alert(T.submit_success)
-      setForm({ name: '', number: '', bikeModel: '', map: '', time: '', youtube: '' })
+      setForm({ name: '', bikeModel: '', map: '', time: '', youtube: '' })
       setBikeSearch('')
       setMapSearch('')
     } catch (err) {
@@ -220,22 +218,6 @@ export default function Submit() {
               <div style={{ fontSize: 11, color: MUTED, marginTop: 4 }}>{T.new_person_hint}</div>
             </div>
           )}
-        </div>
-
-        {/* PARTICIPANT NUMBER */}
-        <div style={{ marginBottom: 20 }}>
-          <FieldLabel extra={T.optional}>{T.participant_number}</FieldLabel>
-          <input
-            placeholder={T.participant_number_placeholder}
-            value={form.number}
-            onChange={(e) => {
-              const v = e.target.value
-              if (!/^\d*$/.test(v)) return
-              setForm(prev => ({ ...prev, number: v }))
-            }}
-            inputMode="numeric"
-            style={inputStyle}
-          />
         </div>
 
         {/* BIKE MODEL */}
