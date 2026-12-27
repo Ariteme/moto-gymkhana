@@ -347,6 +347,8 @@ function OlcCard({ round, results, lang, onVideoClick }) {
 
         {results === null ? (
           <div style={{ color: MUTED, fontSize: 13, marginBottom: 14 }}>{lang === 'ru' ? 'Загрузка…' : 'Loading…'}</div>
+        ) : results.error ? (
+          <div style={{ color: MUTED, fontSize: 13, marginBottom: 14 }}>{lang === 'ru' ? 'Не удалось загрузить результаты' : 'Could not load results'}</div>
         ) : il.length === 0 ? (
           <div style={{ color: MUTED, fontSize: 13, marginBottom: 14 }}>
             {lang === 'ru' ? 'Израильских гонщиков пока нет' : 'No Israeli riders yet'}
@@ -392,7 +394,9 @@ function WpRiders({ title, round, lang, onVideoClick }) {
   const ru = lang === 'ru'
   return (
     <div style={{ marginBottom: 14, background: 'rgba(255,255,255,0.03)', borderRadius: 10, padding: '10px 12px' }}>
-      <div style={{ ...statLabel, marginBottom: 8 }}>{title}</div>
+      <div style={{ ...statLabel, marginBottom: 8 }}>
+        {title}{round.worldRecordStr && ` · ${ru ? 'рекорд' : 'world record'} ${round.worldRecordStr}`}
+      </div>
       {ilRiders.length === 0 && (
         <div style={{ color: MUTED, fontSize: 13 }}>{ru ? 'Израильских гонщиков пока нет' : 'No Israeli riders yet'}</div>
       )}

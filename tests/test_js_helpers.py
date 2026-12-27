@@ -47,6 +47,12 @@ def test_wp_round_title():
     assert run_js('westpistards.mjs', 'arg.map(m.roundTitle)', names) == ['WP3 · 2026', 'WP5 · 2026', 'GP8 permanent']
 
 
+def test_wp_rated_by_world_record():
+    round_ = {'ilRiders': [{'finalTimeStr': '0:30.964', 'pct': 114.73}, {'finalTimeStr': None, 'pct': None}]}
+    r = run_js('westpistards.mjs', 'm.rateByRecord(arg, { worldRecord: 24.71, worldRecordStr: "00:24.71" })', round_)
+    assert ([x['pct'] for x in r['ilRiders']], r['worldRecordStr']) == ([125.31, None], '00:24.71')
+
+
 def test_wp_nationality_spellings():
     values = ['IL', 'isr', 'ISRAEL', 'Israël', 'ISRAÉLIENNE', 'Israeli', 'FR', 'BRAZIL', 'Islande', '']
     assert run_js('westpistards.mjs', 'arg.map(m.isIsraeli)', values) == [True] * 6 + [False] * 4
