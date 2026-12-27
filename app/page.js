@@ -6,9 +6,11 @@ import { supabase } from '@/lib/supabase'
 import Link from 'next/link'
 import { useLang, LangSwitcher } from '@/lib/LangContext'
 import UserMenu from '@/app/components/UserMenu'
+import PlanImage from '@/app/components/PlanImage'
+import { roundTitle } from '@/lib/westpistards.mjs'
 import { i18n } from '@/lib/i18n'
 import CompareModal from '@/app/components/CompareModal'
-import { GYMKHANA_MAPS, calcClass, CLASS_COLORS } from '@/lib/gymkhana'
+import { loadWorldRecords, calcClass, CLASS_COLORS } from '@/lib/gymkhana'
 
 const BG = '#07090f'
 const SURFACE = '#0c1118'
@@ -90,18 +92,7 @@ export default function Home() {
       .then(({ data }) => setDbMaps(data || []))
   }, [])
 
-  useEffect(() => {
-    if (data.length === 0) return
-    const mapsInData = [...new Set(data.map(r => r.map_name))].filter(m => m in GYMKHANA_MAPS)
-    if (mapsInData.length === 0) return
-    Promise.all(mapsInData.map(m =>
-      fetch(`/api/gymkhana-class?map=${encodeURIComponent(m)}`).then(r => r.json()).catch(() => ({}))
-    )).then(results => {
-      const records = {}
-      mapsInData.forEach((m, i) => { if (results[i]?.worldRecord) records[m] = results[i].worldRecord })
-      setWorldRecords(records)
-    })
-  }, [data])
+  useEffect(() => { loadWorldRecords().then(setWorldRecords) }, [])
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -110,7 +101,7 @@ export default function Home() {
   }, [])
 
   useEffect(() => {
-    if (mapFilter && mapFilter !== '__OLC__') {
+    if (mapFilter && !mapFilter.startsWith('__')) {
       setExpandedMaps(prev => ({ ...prev, [mapFilter]: true }))
       setExpandedPodiums(prev => ({ ...prev, [mapFilter]: true }))
     }
@@ -196,7 +187,7 @@ export default function Home() {
               label={T.all_maps}
               value={mapFilter}
               options={maps}
-              extraOptions={[{ value: '__OLC__', label: '🌍 OLC' }]}
+              extraOptions={[{ value: '__OLC__', label: '🌍 OLC' }, { value: '__WP__', label: '🌍 West Pistards' }]}
               open={openDropdown === 'map'}
               onToggle={() => setOpenDropdown(openDropdown === 'map' ? null : 'map')}
               onSelect={v => { setMapFilter(v); setOpenDropdown(null) }}
@@ -233,6 +224,8 @@ export default function Home() {
         {/* OLC OR LOCAL SECTIONS */}
         {mapFilter === '__OLC__' ? (
           <OlcSection lang={lang} />
+        ) : mapFilter === '__WP__' ? (
+          <WestPistardsSection lang={lang} />
         ) : (<>
 
         {/* PER-MAP SECTIONS */}
@@ -707,7 +700,7 @@ function OlcRiderList({ results, loading, lang, onPlay, onCompare, compareVideos
           const vid = ytId(r.youtubeUrl)
           const isComparing = vid && compareVideos?.some(v => v.id === vid)
           return (
-            <div key={r.olcRiderId} style={{
+            <div key={`${r.rank}-${r.name}`} style={{
               background: SURFACE, borderRadius: 10, padding: '10px 12px',
               border: `1px solid ${isComparing ? BLUE : BORDER}`, display: 'flex', alignItems: 'center', gap: 10,
             }}>
@@ -748,14 +741,8 @@ function OlcRiderList({ results, loading, lang, onPlay, onCompare, compareVideos
   )
 }
 
-function OlcSection({ lang }) {
-  const [rounds, setRounds] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [loadingPast, setLoadingPast] = useState(true)
-  const [resultsMap, setResultsMap] = useState({})
-  const [loadingResults, setLoadingResults] = useState({})
-  const [expanded, setExpanded] = useState({})
-  const [showAllPast, setShowAllPast] = useState(false)
+// Playing and comparing riders' videos, shared by the online challenge sections
+function useRunVideos(lang) {
   const [modalVideo, setModalVideo] = useState(null)
   const [compareVideos, setCompareVideos] = useState([])
 
@@ -767,6 +754,114 @@ function OlcSection({ lang }) {
       return [...prev, entry]
     })
   }
+
+  const overlays = (
+    <>
+      {compareVideos.length === 1 && (
+        <div style={{ position: 'fixed', bottom: 20, left: '50%', transform: 'translateX(-50%)', background: BLUE, color: '#fff', borderRadius: 24, padding: '10px 20px', fontSize: 13, fontWeight: 600, zIndex: 500, whiteSpace: 'nowrap', boxShadow: '0 4px 20px rgba(0,0,0,0.5)' }}>
+          ⚖ {lang === 'ru' ? 'Выберите 2-е видео' : 'Select a 2nd video'}
+          <button onClick={() => setCompareVideos([])} style={{ marginLeft: 12, background: 'none', border: 'none', color: '#fff', cursor: 'pointer', fontSize: 14, opacity: 0.7 }}>✕</button>
+        </div>
+      )}
+
+      {compareVideos.length === 2 && (
+        <VideoCompareModal entries={compareVideos} onClose={() => setCompareVideos([])} />
+      )}
+
+      {modalVideo && (
+        <div onClick={() => setModalVideo(null)} style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.94)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: 16 }}>
+          <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 900, aspectRatio: '16/9', borderRadius: 12, overflow: 'hidden' }}>
+            <iframe width="100%" height="100%" src={`https://www.youtube.com/embed/${modalVideo}?autoplay=1`} allow="autoplay; encrypted-media; fullscreen" allowFullScreen style={{ border: 'none', display: 'block' }} />
+          </div>
+        </div>
+      )}
+    </>
+  )
+  return { listProps: { onPlay: setModalVideo, onCompare: toggleCompare, compareVideos }, overlays }
+}
+
+function WestPistardsSection({ lang }) {
+  const [data, setData] = useState(null)
+  const [failed, setFailed] = useState(false)
+  const { listProps, overlays } = useRunVideos(lang)
+  const ru = lang === 'ru'
+
+  useEffect(() => {
+    fetch('/api/westpistards')
+      .then(r => r.json())
+      .then(answer => { if (answer.current) setData(answer); else setFailed(true) })
+      .catch(() => setFailed(true))
+  }, [])
+
+  if (!data) return (
+    <div style={{ padding: '64px 20px', textAlign: 'center', color: MUTED }}>
+      {failed ? (ru ? 'Не удалось загрузить West Pistards' : 'Could not load West Pistards') : (ru ? 'Загрузка…' : 'Loading…')}
+    </div>
+  )
+
+  const { current, permanent, past = [], stale, fetchedAt } = data
+  const fmtDate = str => new Date(str.replace(' ', 'T')).toLocaleDateString(ru ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  const card = { background: CARD, borderRadius: 16, border: `1px solid ${BORDER}`, overflow: 'hidden' }
+
+  return (
+    <div style={{ padding: '16px 14px 32px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div style={card}>
+        <PlanImage src={current.planUrl} alt={`West Pistards ${roundTitle(current.name)}`} title={ru ? 'Открыть афишу целиком' : 'Open the full poster'} />
+        <div style={{ padding: '14px 16px 18px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+            <div style={{ fontWeight: 800, fontSize: 17, color: TEXT, flex: 1 }}>West Pistards {roundTitle(current.name)}</div>
+            {current.isOpen && (
+              <span style={{ background: 'rgba(0,255,153,0.15)', color: GREEN, border: `1px solid ${GREEN}40`, borderRadius: 20, padding: '2px 10px', fontSize: 11, fontWeight: 700 }}>LIVE</span>
+            )}
+          </div>
+          <div style={{ fontSize: 12, color: MUTED, marginBottom: 16 }}>
+            {[current.deadline && `${ru ? 'до' : 'until'} ${fmtDate(current.deadline)}`, current.leaderTimeStr && `${ru ? 'лучшее время' : 'leader'} ${current.leaderTimeStr}`].filter(Boolean).join(' · ')}
+          </div>
+          <OlcRiderList results={current} lang={lang} {...listProps} />
+        </div>
+      </div>
+
+      {permanent && (
+        <div style={{ ...card, padding: '14px 16px 18px' }}>
+          <div style={{ fontWeight: 800, fontSize: 17, color: TEXT, marginBottom: 14 }}>{ru ? 'Постоянный зачёт GP8' : 'GP8, always open'}</div>
+          <OlcRiderList results={permanent} lang={lang} {...listProps} />
+        </div>
+      )}
+
+      {past.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ fontSize: 11, color: MUTED, letterSpacing: 2, textTransform: 'uppercase' }}>{ru ? 'Прошлые раунды' : 'Past rounds'}</div>
+          {past.map(round => (
+            <details key={round.id} style={{ ...card, borderRadius: 12 }}>
+              <summary style={{ padding: '12px 14px', cursor: 'pointer', color: TEXT, fontWeight: 700, fontSize: 14 }}>
+                {roundTitle(round.name)}{round.deadline && <span style={{ color: MUTED, fontWeight: 400, fontSize: 12 }}> · {fmtDate(round.deadline)}</span>}
+              </summary>
+              <PlanImage src={round.planUrl} alt={roundTitle(round.name)} title={ru ? 'Открыть афишу целиком' : 'Open the full poster'} />
+              <div style={{ padding: '12px 14px 16px' }}><OlcRiderList results={round} lang={lang} {...listProps} /></div>
+            </details>
+          ))}
+        </div>
+      )}
+
+      <div style={{ textAlign: 'center', fontSize: 11, color: MUTED }}>
+        {ru ? 'Данные:' : 'Data from'}{' '}
+        <a href={current.url} target="_blank" rel="noopener noreferrer" style={{ color: MUTED }}>West Pistards Challenge</a>
+        {' · '}{stale ? fmtDate(fetchedAt) : (ru ? 'обновляются раз в час' : 'updated hourly')}
+      </div>
+      {overlays}
+    </div>
+  )
+}
+
+function OlcSection({ lang }) {
+  const [rounds, setRounds] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [loadingPast, setLoadingPast] = useState(true)
+  const [resultsMap, setResultsMap] = useState({})
+  const [loadingResults, setLoadingResults] = useState({})
+  const [expanded, setExpanded] = useState({})
+  const [showAllPast, setShowAllPast] = useState(false)
+  const { listProps, overlays } = useRunVideos(lang)
 
   function loadResults(id, currentMap) {
     if (currentMap[id] || loadingResults[id]) return
@@ -833,7 +928,7 @@ function OlcSection({ lang }) {
             <div style={{ fontSize: 12, color: MUTED, marginBottom: 16 }}>
               {fmtDate(current.startDate)} – {fmtDate(current.endDate)}
             </div>
-            <OlcRiderList results={resultsMap[current.id]} loading={!!loadingResults[current.id]} lang={lang} onPlay={setModalVideo} onCompare={toggleCompare} compareVideos={compareVideos} />
+            <OlcRiderList results={resultsMap[current.id]} loading={!!loadingResults[current.id]} lang={lang} {...listProps} />
           </div>
         </div>
       )}
@@ -866,7 +961,7 @@ function OlcSection({ lang }) {
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {round.mapUrl && <img src={round.mapUrl} alt={round.name} style={{ width: '100%', display: 'block' }} />}
                       <div style={{ padding: '12px 14px 16px' }}>
-                        <OlcRiderList results={res} loading={!!loadingResults[round.id]} lang={lang} onPlay={setModalVideo} onCompare={toggleCompare} compareVideos={compareVideos} />
+                        <OlcRiderList results={res} loading={!!loadingResults[round.id]} lang={lang} {...listProps} />
                       </div>
                     </div>
                   )}
@@ -893,24 +988,7 @@ function OlcSection({ lang }) {
         {' · '}updated hourly
       </div>
 
-      {compareVideos.length === 1 && (
-        <div style={{ position: 'fixed', bottom: 20, left: '50%', transform: 'translateX(-50%)', background: BLUE, color: '#fff', borderRadius: 24, padding: '10px 20px', fontSize: 13, fontWeight: 600, zIndex: 500, whiteSpace: 'nowrap', boxShadow: '0 4px 20px rgba(0,0,0,0.5)' }}>
-          ⚖ {lang === 'ru' ? 'Выберите 2-е видео' : 'Select a 2nd video'}
-          <button onClick={() => setCompareVideos([])} style={{ marginLeft: 12, background: 'none', border: 'none', color: '#fff', cursor: 'pointer', fontSize: 14, opacity: 0.7 }}>✕</button>
-        </div>
-      )}
-
-      {compareVideos.length === 2 && (
-        <VideoCompareModal entries={compareVideos} onClose={() => setCompareVideos([])} />
-      )}
-
-      {modalVideo && (
-        <div onClick={() => setModalVideo(null)} style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.94)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: 16 }}>
-          <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 900, aspectRatio: '16/9', borderRadius: 12, overflow: 'hidden' }}>
-            <iframe width="100%" height="100%" src={`https://www.youtube.com/embed/${modalVideo}?autoplay=1`} allow="autoplay; encrypted-media; fullscreen" allowFullScreen style={{ border: 'none', display: 'block' }} />
-          </div>
-        </div>
-      )}
+      {overlays}
     </div>
   )
 }

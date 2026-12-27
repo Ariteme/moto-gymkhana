@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase'
 import { useLang } from '@/lib/LangContext'
 import { i18n } from '@/lib/i18n'
 import { parseLapTime } from '@/lib/lapTime.mjs'
+import { BASE_FIGURES, isBaseFigure } from '@/lib/gymkhana'
 import { isYoutubeUrl } from '@/lib/youtube.mjs'
 import AccountGate from '@/app/components/AccountGate'
 import {
@@ -30,7 +31,8 @@ function RunForm({ rider }) {
   const { lang } = useLang()
   const T = i18n[lang]
   const [bike, setBike] = useState(rider.bike || '')
-  const [map, setMap] = useState('')
+  // The form is rendered only after sign-in, in the browser
+  const [map, setMap] = useState(() => new URLSearchParams(window.location.search).get('map') || '')
   const [time, setTime] = useState('')
   const [youtube, setYoutube] = useState('')
   const [maps, setMaps] = useState([])
@@ -42,7 +44,13 @@ function RunForm({ rider }) {
   useEffect(() => {
     // Online challenge runs are submitted on the organisers' own sites
     supabase.from('maps').select('name, image_url').order('name')
-      .then(({ data }) => setMaps((data || []).filter(m => !/\bOLC/i.test(m.name))))
+      .then(({ data }) => {
+        const all = (data || []).filter(m => !/\bOLC/i.test(m.name))
+        setMaps([
+          ...BASE_FIGURES.map(f => all.find(m => m.name === f.name)).filter(Boolean),
+          ...all.filter(m => !isBaseFigure(m.name)),
+        ])
+      })
   }, [])
 
   const query = map.trim().toLowerCase()
@@ -120,7 +128,8 @@ function RunForm({ rider }) {
                         <Image src={m.image_url} alt="" width={88} height={66} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                       </div>
                     )}
-                    <span>{m.name}</span>
+                    <span style={{ flex: 1 }}>{m.name}</span>
+                    {isBaseFigure(m.name) && <span style={{ fontSize: 11, color: MUTED }}>{T.base_figure}</span>}
                   </div>
                 </DropItem>
               ))}

@@ -35,11 +35,16 @@ def test_wp_rounds():
 
 def test_wp_round_keeps_only_israelis():
     r = run_js('westpistards.mjs', 'm.parseRound(arg)', WP_ROUND)
-    assert (r['deadline'], r['totalRiders']) == ('2026-12-31 23:59', 3)
+    assert (r['deadline'], r['totalRiders'], r['leaderTimeStr']) == ('2026-12-31 23:59', 3, '0:34.432')
     assert [x['rank'] for x in r['ilRiders']] == [10, 11]
     assert r['ilRiders'][0] == {'rank': 10, 'name': 'Anton & Co', 'finalTimeStr': '0:34.432', 'pct': 118.09,
                                 'bike': 'XSR700', 'youtubeUrl': 'https://youtu.be/b?si=1'}
     assert r['ilRiders'][1]['youtubeUrl'] is None
+
+
+def test_wp_round_title():
+    names = ['#2026west pistardsWP3', 'WP5 2026', 'GP8 permanent']
+    assert run_js('westpistards.mjs', 'arg.map(m.roundTitle)', names) == ['WP3 · 2026', 'WP5 · 2026', 'GP8 permanent']
 
 
 def test_wp_nationality_spellings():

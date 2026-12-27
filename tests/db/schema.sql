@@ -45,7 +45,8 @@ create policy "authenticated select maps" on public.maps for select to authentic
 
 insert into auth.users values ('00000000-0000-0000-0000-00000000000a', 'a@example.com'),
   ('00000000-0000-0000-0000-00000000000b', 'b@example.com');
-insert into public.maps (name) values ('Pita GP');
+insert into public.maps (name, image_url) values ('Pita GP', 'own.jpg'), ('8GP', 'own8.jpg');
 insert into public.riders (id, name) values ('10000000-0000-0000-0000-000000000001', 'Old Rider');
 insert into public.results (rider_id, map_name, lap_time, approved) values
-  ('10000000-0000-0000-0000-000000000001', 'Pita GP', 50, true);
+  ('10000000-0000-0000-0000-000000000001', 'Pita GP', 50, true),
+  ('10000000-0000-0000-0000-000000000001', '8GP', 30, true);

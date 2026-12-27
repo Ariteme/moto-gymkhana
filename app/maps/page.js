@@ -6,8 +6,10 @@ import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { useLang, LangSwitcher } from '@/lib/LangContext'
 import UserMenu from '@/app/components/UserMenu'
+import PlanImage from '@/app/components/PlanImage'
+import { roundTitle } from '@/lib/westpistards.mjs'
 import { i18n } from '@/lib/i18n'
-import { GYMKHANA_MAPS, calcClass, CLASS_COLORS } from '@/lib/gymkhana'
+import { BASE_FIGURES, isBaseFigure, calcClass, CLASS_COLORS } from '@/lib/gymkhana'
 
 const BG = '#07090f'
 const SURFACE = '#0c1118'
@@ -67,8 +69,9 @@ export default function MapsPage() {
   const [olcResults, setOlcResults] = useState(null)
   const [wp, setWp] = useState(null)
   const [modalVideo, setModalVideo] = useState(null)
-  const [classMapData, setClassMapData] = useState([])
-  const [classMapStats, setClassMapStats] = useState({})
+  const [figures, setFigures] = useState({ maps: BASE_FIGURES })
+  const [figureStats, setFigureStats] = useState({})
+  const [images, setImages] = useState({})
 
   useEffect(() => {
     fetch('/api/olc?action=rounds')
@@ -89,7 +92,7 @@ export default function MapsPage() {
 
     fetch('/api/gymkhana-maps')
       .then(r => r.json())
-      .then(({ maps: m = [] }) => setClassMapData(m))
+      .then(data => { if (data.maps) setFigures(data) })
       .catch(() => {})
 
     Promise.all([
@@ -98,12 +101,6 @@ export default function MapsPage() {
     ]).then(([mapsRes, runsRes]) => {
       const dbMaps = (mapsRes.data || []).filter(m => !/^Gymfun OLC/i.test(m.name))
       const runs = (runsRes.data || []).filter(r => !/^Gymfun OLC/i.test(r.map_name))
-
-      // Class map stats
-      const gymStats = {}
-      for (const name of Object.keys(GYMKHANA_MAPS)) {
-        gymStats[name] = { totalRuns: 0, riders: new Set(), bestTime: Infinity, bestRider: null }
-      }
 
       const stats = {}
       for (const r of runs) {
@@ -114,19 +111,13 @@ export default function MapsPage() {
         if (r.riders?.name) s.riders.add(r.riders.name)
         const t = Number(r.lap_time)
         if (t < s.bestTime) { s.bestTime = t; s.bestRider = r.riders?.name }
-
-        if (name in gymStats) {
-          const gs = gymStats[name]
-          gs.totalRuns++
-          if (r.riders?.name) gs.riders.add(r.riders.name)
-          if (t < gs.bestTime) { gs.bestTime = t; gs.bestRider = r.riders?.name }
-        }
       }
-      setClassMapStats(gymStats)
+      setFigureStats(stats)
+      setImages(Object.fromEntries(dbMaps.map(m => [m.name, m.image_url])))
 
       setMaps(
         dbMaps
-          .filter(m => !(m.name in GYMKHANA_MAPS))
+          .filter(m => !isBaseFigure(m.name))
           .map(m => ({
             name: m.name,
             image_url: m.image_url,
@@ -167,59 +158,31 @@ export default function MapsPage() {
 
         {/* MAPS */}
         <div style={{ padding: '16px 14px 40px' }}>
-          {loading ? (
-            <div style={{ textAlign: 'center', padding: '64px 20px', color: MUTED }}>{T.loading}</div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-              {olcRound && (
-                <OlcCard round={olcRound} results={olcResults} lang={lang} onVideoClick={setModalVideo} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 36 }}>
+            <Section title={T.base_figures} hint={T.base_figures_hint}>
+              {figures.maps.map(m => (
+                <GymkhanaClassMapCard key={m.name} map={{ ...m, imageUrl: images[m.name] || m.imageUrl }} localStats={figureStats[m.name]} lang={lang} />
+              ))}
+              {figures.stale && (
+                <div style={{ fontSize: 12, color: MUTED }}>{T.records_as_of} {fmtDate(figures.fetchedAt)}</div>
               )}
+            </Section>
 
-              {wp && <WestPistardsCard data={wp} lang={lang} onVideoClick={setModalVideo} />}
+            {(olcRound || wp) && (
+              <Section title={T.online_challenges}>
+                {olcRound && <OlcCard round={olcRound} results={olcResults} lang={lang} onVideoClick={setModalVideo} />}
+                {wp && <WestPistardsCard data={wp} lang={lang} onVideoClick={setModalVideo} />}
+              </Section>
+            )}
 
-              {/* GYMKHANA CLASS MAPS */}
-              {classMapData.length > 0 && (
-                <div>
-                  <div style={{ fontSize: 10, color: MUTED, textTransform: 'uppercase', letterSpacing: 2, marginBottom: 12, paddingLeft: 2 }}>
-                    🏆 {lang === 'ru' ? 'Карты для зачёта класса' : 'Class rating maps'}
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                    {classMapData.map(m => (
-                      <GymkhanaClassMapCard
-                        key={m.name}
-                        map={m}
-                        localStats={classMapStats[m.name]}
-                        lang={lang}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* LOCAL MAPS */}
-              {maps.length > 0 && (
-                <div>
-                  {classMapData.length > 0 && (
-                    <div style={{ fontSize: 10, color: MUTED, textTransform: 'uppercase', letterSpacing: 2, marginBottom: 12, paddingLeft: 2, marginTop: 4 }}>
-                      🏁 {lang === 'ru' ? 'Локальные карты' : 'Local maps'}
-                    </div>
-                  )}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                    {maps.map(map => (
-                      <MapCard key={map.name} map={map} lang={lang} />
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {classMapData.length === 0 && maps.length === 0 && (
-                <div style={{ textAlign: 'center', padding: '64px 20px', color: MUTED }}>
-                  <div style={{ fontSize: 48, marginBottom: 12 }}>🗺</div>
-                  <div style={{ fontSize: 16, color: TEXT }}>No maps yet</div>
-                </div>
-              )}
-            </div>
-          )}
+            {loading ? (
+              <div style={{ textAlign: 'center', padding: 20, color: MUTED }}>{T.loading}</div>
+            ) : maps.length > 0 && (
+              <Section title={T.local_tracks}>
+                {maps.map(map => <MapCard key={map.name} map={map} lang={lang} />)}
+              </Section>
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -232,6 +195,27 @@ export default function MapsPage() {
       </div>
     )}
     </>
+  )
+}
+
+function Section({ title, hint, children }) {
+  return (
+    <section>
+      <h2 style={{ margin: '0 0 12px', fontSize: 18, fontWeight: 800, color: TEXT }}>{title}</h2>
+      {hint && <p style={{ margin: '-6px 0 14px', fontSize: 13, lineHeight: 1.5, color: MUTED }}>{hint}</p>}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>{children}</div>
+    </section>
+  )
+}
+
+function SubmitLink({ map, lang }) {
+  return (
+    <Link href={`/submit?map=${encodeURIComponent(map)}`} style={{
+      display: 'inline-flex', padding: '8px 16px', borderRadius: 8, border: `1px solid ${BORDER}`,
+      color: TEXT, fontSize: 13, fontWeight: 600, textDecoration: 'none',
+    }}>
+      {i18n[lang].submit_run}
+    </Link>
   )
 }
 
@@ -268,14 +252,6 @@ function GymkhanaClassMapCard({ map, localStats, lang }) {
                 🌍 {lang === 'ru' ? 'Мировой рекорд' : 'World record'}
               </div>
               <div style={{ color: GOLD, fontWeight: 800, fontSize: 22, lineHeight: 1 }}>{map.worldRecordStr}</div>
-            </div>
-          )}
-          {map.participants && (
-            <div>
-              <div style={{ fontSize: 10, color: MUTED, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 3 }}>
-                {lang === 'ru' ? 'Участников глобально' : 'Global riders'}
-              </div>
-              <div style={{ color: TEXT, fontWeight: 700, fontSize: 22, lineHeight: 1 }}>{map.participants.toLocaleString()}</div>
             </div>
           )}
         </div>
@@ -330,17 +306,20 @@ function GymkhanaClassMapCard({ map, localStats, lang }) {
           </div>
         )}
 
-        <Link
-          href={`/?map=${encodeURIComponent(map.name)}`}
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: 6,
-            padding: '8px 16px', borderRadius: 8,
-            background: 'rgba(0,255,153,0.08)', border: `1px solid ${GREEN}50`,
-            color: GREEN, fontSize: 13, fontWeight: 600, textDecoration: 'none',
-          }}
-        >
-          {lang === 'ru' ? 'Таблица лидеров →' : 'View leaderboard →'}
-        </Link>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Link
+            href={`/?map=${encodeURIComponent(map.name)}`}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 6,
+              padding: '8px 16px', borderRadius: 8,
+              background: 'rgba(0,255,153,0.08)', border: `1px solid ${GREEN}50`,
+              color: GREEN, fontSize: 13, fontWeight: 600, textDecoration: 'none',
+            }}
+          >
+            {lang === 'ru' ? 'Таблица лидеров →' : 'View leaderboard →'}
+          </Link>
+          <SubmitLink map={map.name} lang={lang} />
+        </div>
       </div>
     </div>
   )
@@ -406,27 +385,36 @@ function OlcCard({ round, results, lang, onVideoClick }) {
   )
 }
 
-function WpRiders({ round, lang, onVideoClick }) {
+const statLabel = { fontSize: 10, color: MUTED, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 3 }
+
+function WpRiders({ title, round, lang, onVideoClick }) {
   const { ilRiders, totalRiders } = round
-  if (ilRiders.length === 0) return (
-    <div style={{ color: MUTED, fontSize: 13, marginBottom: 14 }}>
-      {lang === 'ru' ? 'Израильских гонщиков пока нет' : 'No Israeli riders yet'}
-    </div>
-  )
+  const ru = lang === 'ru'
   return (
-    <div style={{ marginBottom: 14 }}>
-      <div style={{ fontSize: 10, color: MUTED, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 8 }}>
-        🇮🇱 {ilRiders.length} {lang === 'ru' ? 'израильских из' : 'Israeli of'} {totalRiders} {lang === 'ru' ? 'глобально' : 'globally'}
-      </div>
-      {ilRiders.map(r => {
+    <div style={{ marginBottom: 14, background: 'rgba(255,255,255,0.03)', borderRadius: 10, padding: '10px 12px' }}>
+      <div style={{ ...statLabel, marginBottom: 8 }}>{title}</div>
+      {ilRiders.length === 0 && (
+        <div style={{ color: MUTED, fontSize: 13 }}>{ru ? 'Израильских гонщиков пока нет' : 'No Israeli riders yet'}</div>
+      )}
+      {ilRiders.map((r, i) => {
         const videoId = ytId(r.youtubeUrl)
+        const cls = r.pct ? calcClass(r.pct, 100) : null
+        const c = CLASS_COLORS[cls]
         return (
-          <div key={r.rank} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}>
-            <span style={{ fontSize: 11, color: MUTED, width: 44, flexShrink: 0 }}>#{r.rank}/{totalRiders}</span>
-            <span style={{ flex: 1, fontSize: 13, color: TEXT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span>
+          <div key={`${r.rank}-${r.name}`} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderTop: i ? `1px solid ${BORDER}` : 'none' }}>
+            <div style={{ width: 30, flexShrink: 0, textAlign: 'center' }}>
+              <div style={{ fontWeight: 800, fontSize: 16, lineHeight: 1.1 }}>{r.rank}</div>
+              <div style={{ fontSize: 10, color: MUTED }}>/{totalRiders}</div>
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 600, fontSize: 14, lineHeight: 1.25 }}>{r.name}</div>
+              <div style={{ fontSize: 11, color: MUTED, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.bike}</div>
+            </div>
             {videoId && <YtPlayBtn onClick={() => onVideoClick(videoId)} />}
-            {r.pct && <span style={{ fontSize: 11, color: MUTED, flexShrink: 0 }}>{r.pct.toFixed(1)}%</span>}
-            <span style={{ color: GOLD, fontWeight: 700, fontSize: 13, flexShrink: 0 }}>{r.finalTimeStr}</span>
+            {cls && (
+              <span title={`${r.pct.toFixed(1)}%`} style={{ background: c.bg, color: c.text, border: `1px solid ${c.border}`, borderRadius: 6, padding: '2px 7px', fontSize: 11, fontWeight: 700 }}>{cls}</span>
+            )}
+            <span style={{ width: 66, textAlign: 'right', fontWeight: 800, fontSize: 15, color: GOLD, fontVariantNumeric: 'tabular-nums' }}>{r.finalTimeStr}</span>
           </div>
         )
       })}
@@ -436,53 +424,61 @@ function WpRiders({ round, lang, onVideoClick }) {
 
 function WestPistardsCard({ data, lang, onVideoClick }) {
   const { current, permanent, stale, fetchedAt } = data
-  const link = {
+  const ru = lang === 'ru'
+  const deadline = current.deadline?.replace(' ', 'T')
+  const button = {
     display: 'inline-flex', alignItems: 'center', padding: '8px 16px', borderRadius: 8,
-    background: 'rgba(26,92,255,0.08)', border: `1px solid ${BLUE}50`,
-    color: BLUE, fontSize: 13, fontWeight: 600, textDecoration: 'none',
+    border: `1px solid ${BORDER}`, color: TEXT, fontSize: 13, fontWeight: 600, textDecoration: 'none',
   }
   return (
-    <div style={{ background: CARD, borderRadius: 16, overflow: 'hidden', border: `2px solid ${BLUE}30` }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={current.planUrl} alt={current.name} loading="lazy" style={{ width: '100%', display: 'block' }} />
+    <div style={{ background: CARD, borderRadius: 16, overflow: 'hidden', border: `1px solid ${BORDER}` }}>
+      <PlanImage src={current.planUrl} alt={`West Pistards ${roundTitle(current.name)}`} title={ru ? 'Открыть афишу целиком' : 'Open the full poster'} />
       <div style={{ padding: '14px 16px 16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-          <div style={{ fontWeight: 800, fontSize: 17, color: TEXT, flex: 1 }}>🇫🇷 {current.name}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+          <div style={{ fontWeight: 800, fontSize: 17, color: TEXT, flex: 1 }}>West Pistards {roundTitle(current.name)}</div>
           {current.isOpen && (
-            <span style={{ background: 'rgba(0,255,153,0.15)', color: GREEN, border: `1px solid ${GREEN}40`, borderRadius: 20, padding: '2px 8px', fontSize: 11, fontWeight: 700 }}>
-              LIVE
-            </span>
+            <span style={{ background: 'rgba(0,255,153,0.15)', color: GREEN, border: `1px solid ${GREEN}40`, borderRadius: 20, padding: '2px 8px', fontSize: 11, fontWeight: 700 }}>LIVE</span>
           )}
         </div>
-        <div style={{ fontSize: 12, color: MUTED, marginBottom: 14 }}>
-          West Pistards Challenge
-          {current.deadline && ` · ${lang === 'ru' ? 'до' : 'until'} ${fmtDate(current.deadline)} · ${daysStatus(current.deadline)}`}
+
+        <div style={{ display: 'flex', gap: '12px 24px', marginBottom: 14, flexWrap: 'wrap' }}>
+          {current.leaderTimeStr && (
+            <div>
+              <div style={statLabel}>{ru ? 'Лучшее время' : 'Leader'}</div>
+              <div style={{ color: GOLD, fontWeight: 800, fontSize: 22, lineHeight: 1 }}>{current.leaderTimeStr}</div>
+            </div>
+          )}
+          <div>
+            <div style={statLabel}>{ru ? 'Участников' : 'Riders'}</div>
+            <div style={{ fontWeight: 700, fontSize: 22, lineHeight: 1 }}>{current.totalRiders}</div>
+          </div>
+          {deadline && (
+            <div>
+              <div style={statLabel}>{ru ? 'Приём заездов до' : 'Open until'}</div>
+              <div style={{ fontWeight: 700, fontSize: 22, lineHeight: 1 }}>
+                {new Date(deadline).toLocaleDateString(ru ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'short' })}
+              </div>
+            </div>
+          )}
         </div>
 
-        <WpRiders round={current} lang={lang} onVideoClick={onVideoClick} />
-
+        <WpRiders title={ru ? 'Израильские гонщики' : 'Israeli riders'} round={current} lang={lang} onVideoClick={onVideoClick} />
         {permanent && (
-          <>
-            <div style={{ borderTop: `1px solid ${BORDER}`, paddingTop: 12, marginBottom: 8, fontWeight: 700, fontSize: 14 }}>
-              <a href={permanent.url} target="_blank" rel="noopener noreferrer" style={{ color: TEXT, textDecoration: 'none' }}>{permanent.name} ↗</a>
-            </div>
-            <WpRiders round={permanent} lang={lang} onVideoClick={onVideoClick} />
-          </>
+          <WpRiders title={ru ? 'Постоянный зачёт GP8' : 'GP8, always open'} round={permanent} lang={lang} onVideoClick={onVideoClick} />
         )}
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <a href={current.url} target="_blank" rel="noopener noreferrer" style={link}>
-            {lang === 'ru' ? 'Полная таблица ↗' : 'Full standings ↗'}
-          </a>
+          <Link href="/?map=__WP__" style={{ ...button, background: 'rgba(0,255,153,0.08)', border: `1px solid ${GREEN}50`, color: GREEN }}>
+            {ru ? 'Израильтяне →' : 'Israeli riders →'}
+          </Link>
+          <a href={current.url} target="_blank" rel="noopener noreferrer" style={button}>{ru ? 'Полная таблица ↗' : 'Full standings ↗'}</a>
           {current.isOpen && (
-            <a href={new URL('/register', current.url).href} target="_blank" rel="noopener noreferrer" style={link}>
-              {lang === 'ru' ? 'Участвовать ↗' : 'Take part ↗'}
-            </a>
+            <a href={new URL('/register', current.url).href} target="_blank" rel="noopener noreferrer" style={button}>{ru ? 'Участвовать ↗' : 'Take part ↗'}</a>
           )}
         </div>
         {stale && (
           <div style={{ fontSize: 11, color: MUTED, marginTop: 10 }}>
-            {lang === 'ru' ? 'Сайт организатора недоступен, данные от' : 'Organiser’s site is unavailable, data from'} {fmtDate(fetchedAt)}
+            {ru ? 'Сайт организатора недоступен, данные от' : 'Organiser’s site is unavailable, data from'} {fmtDate(fetchedAt)}
           </div>
         )}
       </div>
@@ -536,17 +532,20 @@ function MapCard({ map, lang }) {
           </div>
         </div>
 
-        <Link
-          href={`/?map=${encodeURIComponent(map.name)}`}
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: 6,
-            padding: '8px 16px', borderRadius: 8,
-            background: 'rgba(0,255,153,0.08)', border: `1px solid ${GREEN}50`,
-            color: GREEN, fontSize: 13, fontWeight: 600, textDecoration: 'none',
-          }}
-        >
-          {lang === 'ru' ? 'Таблица лидеров →' : 'View leaderboard →'}
-        </Link>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Link
+            href={`/?map=${encodeURIComponent(map.name)}`}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 6,
+              padding: '8px 16px', borderRadius: 8,
+              background: 'rgba(0,255,153,0.08)', border: `1px solid ${GREEN}50`,
+              color: GREEN, fontSize: 13, fontWeight: 600, textDecoration: 'none',
+            }}
+          >
+            {lang === 'ru' ? 'Таблица лидеров →' : 'View leaderboard →'}
+          </Link>
+          <SubmitLink map={map.name} lang={lang} />
+        </div>
       </div>
     </div>
   )

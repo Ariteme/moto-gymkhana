@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import Link from 'next/link'
 import { useAuth } from '@/lib/AuthContext'
+import { isBaseFigure } from '@/lib/gymkhana'
 
 const BG = '#07090f'
 const SURFACE = '#0c1118'
@@ -573,13 +574,13 @@ export default function Admin() {
                       }}
                     />
                   </label>
-                  <button
+                  {!isBaseFigure(map.name) && <button
                     onClick={() => deleteMap(map)}
                     style={{ padding: '7px 10px', background: 'transparent', border: `1px solid ${BORDER}`, borderRadius: 8, color: RED, fontSize: 13, cursor: 'pointer', flexShrink: 0 }}
                     title="Delete map"
                   >
                     🗑
-                  </button>
+                  </button>}
                 </div>
               ))}
               {maps.length === 0 && <div style={{ fontSize: 13, color: MUTED }}>No maps yet.</div>}
