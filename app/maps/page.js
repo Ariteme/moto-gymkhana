@@ -87,7 +87,7 @@ export default function MapsPage() {
 
     Promise.all([
       supabase.from('maps').select('name, image_url').order('name'),
-      supabase.from('results').select('map_name, lap_time, riders(name, number)').eq('approved', true),
+      supabase.from('results').select('map_name, lap_time, riders(name)').eq('approved', true),
     ]).then(([mapsRes, runsRes]) => {
       const dbMaps = (mapsRes.data || []).filter(m => !/^Gymfun OLC/i.test(m.name))
       const runs = (runsRes.data || []).filter(r => !/^Gymfun OLC/i.test(r.map_name))
@@ -95,7 +95,7 @@ export default function MapsPage() {
       // Class map stats
       const gymStats = {}
       for (const name of Object.keys(GYMKHANA_MAPS)) {
-        gymStats[name] = { totalRuns: 0, riders: new Set(), bestTime: Infinity, bestRider: null, bestRiderNumber: null }
+        gymStats[name] = { totalRuns: 0, riders: new Set(), bestTime: Infinity, bestRider: null }
       }
 
       const stats = {}
@@ -106,13 +106,13 @@ export default function MapsPage() {
         s.totalRuns++
         if (r.riders?.name) s.riders.add(r.riders.name)
         const t = Number(r.lap_time)
-        if (t < s.bestTime) { s.bestTime = t; s.bestRider = r.riders?.name; s.bestRiderNumber = r.riders?.number ?? null }
+        if (t < s.bestTime) { s.bestTime = t; s.bestRider = r.riders?.name }
 
         if (name in gymStats) {
           const gs = gymStats[name]
           gs.totalRuns++
           if (r.riders?.name) gs.riders.add(r.riders.name)
-          if (t < gs.bestTime) { gs.bestTime = t; gs.bestRider = r.riders?.name; gs.bestRiderNumber = r.riders?.number ?? null }
+          if (t < gs.bestTime) { gs.bestTime = t; gs.bestRider = r.riders?.name }
         }
       }
       setClassMapStats(gymStats)
@@ -127,7 +127,6 @@ export default function MapsPage() {
             uniqueRiders: stats[m.name]?.riders.size ?? 0,
             bestTime: stats[m.name]?.bestTime < Infinity ? stats[m.name].bestTime : null,
             bestRider: stats[m.name]?.bestRider ?? null,
-            bestRiderNumber: stats[m.name]?.bestRiderNumber ?? null,
           }))
       )
       setLoading(false)
@@ -302,9 +301,6 @@ function GymkhanaClassMapCard({ map, localStats, lang }) {
               🇮🇱 {lang === 'ru' ? 'Лучший локальный результат' : 'Best local result'}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              {localStats.bestRiderNumber && (
-                <span style={{ fontSize: 11, fontWeight: 700, color: GOLD }}>#{localStats.bestRiderNumber}</span>
-              )}
               <span style={{ flex: 1, fontSize: 13, color: TEXT }}>{localStats.bestRider}</span>
               <span style={{ fontWeight: 800, fontSize: 15, color: GOLD }}>{fmtSec(localStats.bestTime)}</span>
               {localClass && localColors && (
@@ -427,7 +423,6 @@ function MapCard({ map, lang }) {
               </div>
               {map.bestRider && (
                 <div style={{ fontSize: 12, color: MUTED, marginTop: 3, display: 'flex', alignItems: 'center', gap: 5 }}>
-                  {map.bestRiderNumber && <span style={{ fontSize: 11, fontWeight: 700, color: GOLD }}>#{map.bestRiderNumber}</span>}
                   {map.bestRider}
                 </div>
               )}
