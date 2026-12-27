@@ -18,6 +18,10 @@ end $$;
 \set a '00000000-0000-0000-0000-00000000000a'
 \set b '00000000-0000-0000-0000-00000000000b'
 
+select t.ok((select count(*) = 5 from maps where name in ('8 GP', 'Pita GP', 'Rotations GP', 'Shiso GP', 'Umigame GP')), 'all base figures exist');
+select t.ok((select count(*) = 0 from maps where name = '8GP') and (select image_url = 'own8.jpg' from maps where name = '8 GP'), '8GP became 8 GP and kept its picture');
+select t.ok((select count(*) = 1 from results where map_name = '8 GP') and (select count(*) = 0 from results where map_name = '8GP'), 'runs moved to 8 GP');
+
 select t.act('anon');
 select t.denied($$insert into results (rider_id, map_name, lap_time, approved) select id, 'Pita GP', 40, false from riders$$, 'permission denied', 'guest cannot submit');
 select t.denied($$insert into riders (name) values ('Ghost')$$, 'row-level security', 'guest cannot add a rider');
@@ -60,7 +64,7 @@ select t.ok(create_rider_profile('Rider B') is not null, 'can take a new name in
 select t.ok((select claimed_rider_id is null from profiles), 'new name cancels the claim');
 
 select t.act('anon');
-select t.ok((select count(*) = 1 and bool_and(approved) from results), 'guest sees only approved runs');
+select t.ok((select count(*) = 2 and bool_and(approved) from results), 'guest sees only approved runs');
 
 select t.act('authenticated', :'a');
 with d as (delete from results returning 1) select t.ok((select count(*) = 1 from d), 'user A deletes only own pending run');

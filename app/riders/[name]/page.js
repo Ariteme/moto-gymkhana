@@ -7,7 +7,7 @@ import { use } from 'react'
 import { useLang, LangSwitcher } from '@/lib/LangContext'
 import UserMenu from '@/app/components/UserMenu'
 import { i18n } from '@/lib/i18n'
-import { GYMKHANA_MAPS, calcClass, CLASS_COLORS } from '@/lib/gymkhana'
+import { loadWorldRecords, calcClass, CLASS_COLORS } from '@/lib/gymkhana'
 
 const BG = '#07090f'
 const SURFACE = '#0c1118'
@@ -41,18 +41,7 @@ export default function RiderProfile({ params }) {
       .then(({ data }) => { setRuns(data || []); setLoading(false) })
   }, [riderName])
 
-  useEffect(() => {
-    if (runs.length === 0) return
-    const gymkhanaMaps = [...new Set(runs.map(r => r.map_name))].filter(m => m in GYMKHANA_MAPS)
-    if (gymkhanaMaps.length === 0) return
-    Promise.all(gymkhanaMaps.map(m =>
-      fetch(`/api/gymkhana-class?map=${encodeURIComponent(m)}`).then(r => r.json()).catch(() => ({}))
-    )).then(results => {
-      const records = {}
-      gymkhanaMaps.forEach((m, i) => { if (results[i]?.worldRecord) records[m] = results[i].worldRecord })
-      setWorldRecords(records)
-    })
-  }, [runs])
+  useEffect(() => { loadWorldRecords().then(setWorldRecords) }, [])
 
   const bestPerMap = {}
   for (const r of runs) {

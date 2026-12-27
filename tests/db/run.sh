@@ -9,6 +9,7 @@ for _ in $(seq 1 60); do docker exec "$id" pg_isready -q -h 127.0.0.1 -U postgre
 cat tests/db/schema.sql \
   supabase/migrations/20261227230000_rider_accounts.sql \
   supabase/migrations/20261227231000_require_sign_in_to_submit.sql \
+  supabase/migrations/20261227240000_base_figures.sql \
   tests/db/access.sql |
   docker exec -i "$id" psql -U postgres -v ON_ERROR_STOP=1 -qAt 2>&1 | sed '/^$/d;s/^.*NOTICE:  //'
 echo "All access checks passed"
