@@ -45,6 +45,8 @@ export async function GET() {
     const res = await fetch('https://t.me/s/moto_israel', {
       next: { revalidate: 3600 },
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; bot)' },
+      // Prerendered: a hanging request would fail the whole build
+      signal: AbortSignal.timeout(20_000),
     })
     if (!res.ok) throw new Error('fetch failed')
     const html = await res.text()

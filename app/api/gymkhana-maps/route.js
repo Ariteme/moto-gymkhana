@@ -4,6 +4,8 @@ export const revalidate = 86400
 
 const BASE = 'https://gymkhana-cup.ru'
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; moto-gymkhana-il; bot)' }
+// This route is prerendered: a hanging request would fail the whole build
+const FETCH_TIMEOUT_MS = 20_000
 
 const TRACKS = [
   { name: '8 GP',         id: 1  },
@@ -24,6 +26,7 @@ async function fetchFigurePage(id) {
     const res = await fetch(`${BASE}/competitions/figure?id=${id}`, {
       next: { revalidate: 86400 },
       headers: HEADERS,
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     })
     const html = await res.text()
     const imgMatch = html.match(/toggle-content[\s\S]*?<img src="([^"]+)"/)
@@ -43,6 +46,7 @@ async function fetchParticipants() {
     const res = await fetch(`${BASE}/competitions/results?by=figure`, {
       next: { revalidate: 86400 },
       headers: HEADERS,
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     })
     const html = await res.text()
     const counts = {}
