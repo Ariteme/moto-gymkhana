@@ -7,6 +7,8 @@ import Link from 'next/link'
 import { useLang, LangSwitcher } from '@/lib/LangContext'
 import UserMenu from '@/app/components/UserMenu'
 import PlanImage from '@/app/components/PlanImage'
+import ClubInfo from '@/app/components/ClubInfo'
+import { INSTAGRAM_URL } from '@/lib/clubInfo'
 import { roundTitle } from '@/lib/westpistards.mjs'
 import { i18n } from '@/lib/i18n'
 import CompareModal from '@/app/components/CompareModal'
@@ -181,7 +183,7 @@ export default function Home() {
           {openDropdown && (
             <div style={{ position: 'fixed', inset: 0, zIndex: 100 }} onClick={() => setOpenDropdown(null)} />
           )}
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <FilterDropdown
               icon="🏁"
               label={T.all_maps}
@@ -390,21 +392,11 @@ export default function Home() {
         {/* FOOTER */}
         <footer style={{ borderTop: `1px solid ${BORDER}`, background: SURFACE, padding: '24px 16px 32px', textAlign: 'center' }}>
           <div style={{ fontSize: 11, color: MUTED, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 12 }}>{T.training_sessions}</div>
-          <div style={{ display: 'inline-flex', flexDirection: 'column', gap: 6, marginBottom: 24, textAlign: 'left' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 24, fontSize: 14 }}>
-              <span style={{ color: MUTED }}>{T.friday}</span>
-              <span style={{ color: TEXT, fontWeight: 600 }}>16:00 – 19:00</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 24, fontSize: 14 }}>
-              <span style={{ color: MUTED }}>{T.saturday}</span>
-              <span style={{ color: TEXT, fontWeight: 600 }}>10:00 – 13:00</span>
-            </div>
-          </div>
+          <ClubInfo lang={lang} />
           <div style={{ fontSize: 11, color: MUTED, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 12 }}>{T.community}</div>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 20 }}>
-            <FooterLink href="https://waze.com/ul/hsvbbd1mrv" label="📍 Hadera Rekevet" accent />
             <FooterLink href="https://www.facebook.com/groups/1413998699183513/?ref=share&mibextid=NSMWBT" label={T.facebook_group} />
-            <FooterLink href="https://www.instagram.com/ariteme" label="📸 Instagram" />
+            <FooterLink href={INSTAGRAM_URL} label="📸 Instagram" />
             <FooterLink href="https://wa.me/972547263700?text=Hi%2C+I%27d+like+to+join+the+Moto+Gymkhana+WhatsApp+group" label={T.join_whatsapp} />
           </div>
           <div style={{ fontSize: 12, color: '#2a3a52', letterSpacing: 1 }}>🏁 Israeli Moto Gymkhana</div>
@@ -999,9 +991,9 @@ function OlcSection({ lang }) {
   )
 }
 
-function FooterLink({ href, label, accent }) {
+function FooterLink({ href, label }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 16px', borderRadius: 10, background: accent ? 'rgba(0,255,153,0.08)' : CARD, border: `1px solid ${accent ? GREEN + '50' : BORDER}`, color: accent ? GREEN : TEXT, fontSize: 13, fontWeight: 500, textDecoration: 'none' }}>
+    <a href={href} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 16px', borderRadius: 10, background: CARD, border: `1px solid ${BORDER}`, color: TEXT, fontSize: 13, fontWeight: 500, textDecoration: 'none' }}>
       {label}
     </a>
   )
