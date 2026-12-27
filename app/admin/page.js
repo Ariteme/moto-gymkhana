@@ -675,7 +675,7 @@ function SectionTitle({ children, style }) {
 }
 
 function WeeklyActivity({ results }) {
-  const now = Date.now()
+  const [now] = useState(() => Date.now())
   const MS_WEEK = 7 * 24 * 3600 * 1000
   const weeks = Array.from({ length: 8 }, (_, i) => {
     const start = now - (7 - i) * MS_WEEK
