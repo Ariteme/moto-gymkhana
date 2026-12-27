@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import Link from 'next/link'
 import { useLang, LangSwitcher } from '@/lib/LangContext'
+import UserMenu from '@/app/components/UserMenu'
 import { i18n, translateTag } from '@/lib/i18n'
 
 const BG = '#07090f'
@@ -62,6 +63,7 @@ export default function Training() {
             <div style={{ fontWeight: 800, fontSize: 18, color: TEXT }}>{T.training}</div>
             <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>{T.training_subtitle}</div>
           </div>
+          <UserMenu />
           <LangSwitcher />
         </div>
 

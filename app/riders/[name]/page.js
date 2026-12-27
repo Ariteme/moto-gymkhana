@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase'
 import Link from 'next/link'
 import { use } from 'react'
 import { useLang, LangSwitcher } from '@/lib/LangContext'
+import UserMenu from '@/app/components/UserMenu'
 import { i18n } from '@/lib/i18n'
 import { GYMKHANA_MAPS, calcClass, CLASS_COLORS } from '@/lib/gymkhana'
 
@@ -109,6 +110,7 @@ export default function RiderProfile({ params }) {
         <div style={{ padding: '14px 16px 20px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
             <Link href="/" style={{ color: MUTED, fontSize: 13, padding: '6px 10px', border: `1px solid ${BORDER}`, borderRadius: 8 }}>{T.leaderboard}</Link>
+            <UserMenu />
             <LangSwitcher />
           </div>
 
