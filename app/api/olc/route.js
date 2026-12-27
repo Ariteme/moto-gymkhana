@@ -20,7 +20,7 @@ function parseOlcTime(str) {
 
 async function fetchRounds() {
   const res = await fetch(`${BASE}/Competitions.php`, {
-    next: { revalidate: 86400 },
+    next: { revalidate: 3600 },
     headers: HEADERS,
   })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -67,11 +67,20 @@ async function fetchRounds() {
   return rounds.sort((a, b) => b.id - a.id)
 }
 
+// The organiser has moved results between these two tables; the unused one is an empty page
+async function fetchResultsHtml(id) {
+  for (const table of ['Best', 'Best02']) {
+    const url = `${BASE}/Competitions.php?hname=OnLineZawody_vOnLineProcentowe${table}_handler&fk0=${id}&master_viewmode=0`
+    const res = await fetch(url, { next: { revalidate: 3600 }, headers: HEADERS })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const html = await res.text()
+    if (html.includes('<th')) return html
+  }
+  throw new Error(`No results table for round ${id}, the page layout may have changed`)
+}
+
 async function fetchIlResults(id) {
-  const url = `${BASE}/Competitions.php?hname=OnLineZawody_vOnLineProcentoweBest02_handler&fk0=${id}&master_viewmode=0`
-  const res = await fetch(url, { next: { revalidate: 3600 }, headers: HEADERS })
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  const html = await res.text()
+  const html = await fetchResultsHtml(id)
 
   const rows = html.match(/<tr[^>]*>[\s\S]*?<\/tr>/g) || []
   const ilRiders = []
@@ -94,7 +103,9 @@ async function fetchIlResults(id) {
     const name = nameCell.split(' Israel')[0].trim()
     const cityMatch = nameCell.match(/\(([^)]+)\)/)
 
+    // Time, then the result with penalties, which the ranking uses
     const times = row.match(/\d+:\d{2}\.\d{3}/g) || []
+    const result = times[1] ?? times[0]
     const pctMatch = row.match(/(\d+\.\d+)%/)
 
     // Bike: not name/location, not a rank number, not a time, not a date, not a percentage
@@ -112,8 +123,8 @@ async function fetchIlResults(id) {
       name,
       city: cityMatch?.[1]?.trim() || null,
       bike: bike.slice(0, 50),
-      finalTimeStr: times[0] || null,
-      finalTime: times.length ? parseOlcTime(times[0]) : null,
+      finalTimeStr: result || null,
+      finalTime: result ? parseOlcTime(result) : null,
       pct: pctMatch ? parseFloat(pctMatch[1]) : null,
       youtubeUrl: ytMatch?.[1] || null,
     })

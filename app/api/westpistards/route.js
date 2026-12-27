@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { readSnapshot, saveSnapshot } from '@/lib/snapshots'
-import { parseRounds, parseRound } from '@/lib/westpistards.mjs'
+import { parseRounds, parseRound, rateByRecord } from '@/lib/westpistards.mjs'
+import { BASE_FIGURES } from '@/lib/gymkhana'
 
 export const revalidate = 3600
 
@@ -41,15 +42,24 @@ async function fetchLive() {
   return { current, permanent, past: past.filter(r => r.ilRiders.length > 0), fetchedAt: new Date().toISOString() }
 }
 
+// GP8 is our base figure 8 GP, so it is rated by the same world record, not by the
+// fastest rider who happened to enter
+async function withRecord(data) {
+  if (!data.permanent || !/GP\s*8|8\s*GP/i.test(data.permanent.name)) return data
+  const saved = await readSnapshot('gymkhana-cup')
+  const figure = [...(saved?.maps ?? []), ...BASE_FIGURES].find(f => f.name === '8 GP')
+  return { ...data, permanent: rateByRecord(data.permanent, figure) }
+}
+
 export async function GET() {
   try {
     const data = await fetchLive()
     await saveSnapshot(SOURCE, data)
-    return NextResponse.json({ ...data, stale: false })
+    return NextResponse.json({ ...await withRecord(data), stale: false })
   } catch (err) {
     console.error('[westpistards]', err.message)
     const saved = await readSnapshot(SOURCE)
-    if (saved) return NextResponse.json({ ...saved, stale: true })
+    if (saved) return NextResponse.json({ ...await withRecord(saved), stale: true })
     // A build must not fail because of someone else's site. At runtime, throwing
     // makes Next.js keep serving the previous cached answer.
     if (process.env.NEXT_PHASE === 'phase-production-build') return NextResponse.json({ error: err.message })

@@ -684,7 +684,10 @@ function VideoCompareModal({ entries, onClose }) {
 function OlcRiderList({ results, loading, lang, onPlay, onCompare, compareVideos }) {
   if (loading) return <div style={{ color: MUTED, fontSize: 13, textAlign: 'center', padding: '16px 0' }}>Loading…</div>
   if (!results) return null
-  const { ilRiders, totalRiders } = results
+  if (results.error) return <div style={{ color: MUTED, fontSize: 13, textAlign: 'center', padding: '12px 0' }}>
+    {lang === 'ru' ? 'Не удалось загрузить результаты' : 'Could not load results'}
+  </div>
+  const { ilRiders, totalRiders, worldRecordStr } = results
   if (!ilRiders?.length) {
     return <div style={{ color: MUTED, fontSize: 13, textAlign: 'center', padding: '12px 0' }}>
       {lang === 'ru' ? 'Нет израильских гонщиков' : 'No Israeli riders'}
@@ -731,7 +734,7 @@ function OlcRiderList({ results, loading, lang, onPlay, onCompare, compareVideos
                   )}
                   <span style={{ color: GREEN, fontWeight: 800, fontSize: 16 }}>{r.finalTimeStr}</span>
                 </div>
-                {r.pct && <span style={{ fontSize: 11, color: MUTED }}>{r.pct.toFixed(2)}% of leader</span>}
+                {r.pct && <span style={{ fontSize: 11, color: MUTED }}>{r.pct.toFixed(2)}% {worldRecordStr ? (lang === 'ru' ? 'от рекорда' : 'of world record') : (lang === 'ru' ? 'от лидера' : 'of leader')}</span>}
               </div>
             </div>
           )
@@ -823,7 +826,10 @@ function WestPistardsSection({ lang }) {
 
       {permanent && (
         <div style={{ ...card, padding: '14px 16px 18px' }}>
-          <div style={{ fontWeight: 800, fontSize: 17, color: TEXT, marginBottom: 14 }}>{ru ? 'Постоянный зачёт GP8' : 'GP8, always open'}</div>
+          <div style={{ fontWeight: 800, fontSize: 17, color: TEXT, marginBottom: 4 }}>{ru ? 'Постоянный зачёт GP8' : 'GP8, always open'}</div>
+          <div style={{ fontSize: 12, color: MUTED, marginBottom: 14 }}>
+            {[permanent.worldRecordStr && `${ru ? 'мировой рекорд' : 'world record'} ${permanent.worldRecordStr}`, permanent.leaderTimeStr && `${ru ? 'лучшее время в зачёте' : 'leader'} ${permanent.leaderTimeStr}`].filter(Boolean).join(' · ')}
+          </div>
           <OlcRiderList results={permanent} lang={lang} {...listProps} />
         </div>
       )}
