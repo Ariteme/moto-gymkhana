@@ -510,7 +510,7 @@ function OlcClassBadge({ pct }) {
   return (
     <span style={{
       background: c.bg, color: c.text, border: `1px solid ${c.border}`,
-      borderRadius: 5, padding: '1px 5px', fontSize: 10, fontWeight: 800, letterSpacing: 0.5,
+      borderRadius: 5, width: 28, boxSizing: 'border-box', textAlign: 'center', padding: '1px 0', fontSize: 10, fontWeight: 800,
     }}>
       {cls}
     </span>
@@ -562,7 +562,7 @@ function OlcRiderList({ results, loading, lang, onPlay, onCompare, compareVideos
                   {r.pct && <OlcClassBadge pct={r.pct} />}
                   {vid && <YtPlayBtn onClick={() => onPlay(vid)} />}
                   {vid && <CompareBtn active={isComparing} onClick={() => onCompare(vid, r.name, r.finalTimeStr)} />}
-                  <span style={{ color: GREEN, fontWeight: 800, fontSize: 16 }}>{r.finalTimeStr}</span>
+                  <span style={{ color: GREEN, fontWeight: 800, fontSize: 16, width: 72, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{r.finalTimeStr}</span>
                 </div>
                 {r.pct && <span style={{ fontSize: 11, color: MUTED }}>{r.pct.toFixed(2)}% {worldRecordStr ? (lang === 'ru' ? 'от рекорда' : 'of world record') : (lang === 'ru' ? 'от лидера' : 'of leader')}</span>}
               </div>
