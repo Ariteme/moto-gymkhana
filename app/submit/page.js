@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 import Link from 'next/link'
 import { useLang, LangSwitcher } from '@/lib/LangContext'
 import { i18n } from '@/lib/i18n'
+import { parseLapTime } from '@/lib/lapTime.mjs'
 
 const BIKES = [
   "yamaha xsr125", "yamaha mt125", "yamaha yzf-r125", "yamaha wr125",
@@ -123,7 +124,8 @@ export default function Submit() {
     if (!form.name.trim()) return alert('Please enter your name.')
     if (!form.bikeModel.trim()) return alert('Please select your bike model.')
     if (!form.map.trim()) return alert('Please select or enter a map.')
-    if (!form.time) return alert('Please enter a lap time.')
+    const lapTime = parseLapTime(form.time)
+    if (lapTime === null) return alert(T.lap_time_invalid)
 
     try {
       if (!mapNames.includes(form.map.trim())) {
@@ -147,7 +149,7 @@ export default function Submit() {
       const { error } = await supabase.from('results').insert([{
         rider_id: rider.id,
         map_name: form.map.trim(),
-        lap_time: parseFloat(form.time),
+        lap_time: lapTime,
         bike: form.bikeModel.trim() || null,
         youtube_url: form.youtube || null,
         approved: false
