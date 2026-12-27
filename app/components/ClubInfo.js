@@ -1,5 +1,6 @@
 import { Fragment } from 'react'
 import { CLUB_INFO, INSTAGRAM_URL, WHATSAPP_URL } from '@/lib/clubInfo'
+import { FacebookLogo, InstagramLogo, WhatsAppLogo } from '@/app/components/BrandLogos'
 
 const CARD = '#101821', BORDER = '#1a2840', GREEN = '#00ff99', TEXT = '#dce8f4', MUTED = '#7a90a8'
 const heading = { fontSize: 11, color: MUTED, letterSpacing: 2, textTransform: 'uppercase' }
@@ -10,9 +11,9 @@ const button = {
   color: TEXT, fontSize: 13, fontWeight: 600, lineHeight: 1.3,
 }
 const COMMUNITY = [
-  { label: 'WhatsApp', url: WHATSAPP_URL },
-  { label: 'Instagram', url: INSTAGRAM_URL },
-  { label: 'Facebook', url: 'https://www.facebook.com/groups/1413998699183513/?ref=share&mibextid=NSMWBT' },
+  { label: 'WhatsApp', Logo: WhatsAppLogo, url: WHATSAPP_URL },
+  { label: 'Instagram', Logo: InstagramLogo, url: INSTAGRAM_URL },
+  { label: 'Facebook', Logo: FacebookLogo, url: 'https://www.facebook.com/groups/1413998699183513/?ref=share&mibextid=NSMWBT' },
 ]
 
 function LinkButton({ url, style, children }) {
@@ -72,7 +73,11 @@ export default function ClubInfo({ lang }) {
 
       <div style={{ ...heading, marginTop: 10 }}>{info.communityTitle}</div>
       <div style={threeColumns}>
-        {COMMUNITY.map(c => <LinkButton key={c.label} url={c.url}>{c.label}</LinkButton>)}
+        {COMMUNITY.map(({ label, Logo, url }) => (
+          <LinkButton key={label} url={url} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}>
+            <Logo />{label}
+          </LinkButton>
+        ))}
       </div>
     </div>
   )
