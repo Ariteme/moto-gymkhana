@@ -64,6 +64,7 @@ export default function MapsPage() {
   const [loading, setLoading] = useState(true)
   const [olcRound, setOlcRound] = useState(null)
   const [olcResults, setOlcResults] = useState(null)
+  const [wp, setWp] = useState(null)
   const [modalVideo, setModalVideo] = useState(null)
   const [classMapData, setClassMapData] = useState([])
   const [classMapStats, setClassMapStats] = useState({})
@@ -78,6 +79,11 @@ export default function MapsPage() {
         return fetch(`/api/olc?action=results&id=${current.id}`).then(r => r.json())
       })
       .then(data => { if (data) setOlcResults(data) })
+      .catch(() => {})
+
+    fetch('/api/westpistards')
+      .then(r => r.json())
+      .then(data => { if (data.current) setWp(data) })
       .catch(() => {})
 
     fetch('/api/gymkhana-maps')
@@ -166,6 +172,8 @@ export default function MapsPage() {
               {olcRound && (
                 <OlcCard round={olcRound} results={olcResults} lang={lang} onVideoClick={setModalVideo} />
               )}
+
+              {wp && <WestPistardsCard data={wp} lang={lang} onVideoClick={setModalVideo} />}
 
               {/* GYMKHANA CLASS MAPS */}
               {classMapData.length > 0 && (
@@ -391,6 +399,90 @@ function OlcCard({ round, results, lang, onVideoClick }) {
         }}>
           {lang === 'ru' ? 'Все результаты OLC →' : 'Full OLC standings →'}
         </Link>
+      </div>
+    </div>
+  )
+}
+
+function WpRiders({ round, lang, onVideoClick }) {
+  const { ilRiders, totalRiders } = round
+  if (ilRiders.length === 0) return (
+    <div style={{ color: MUTED, fontSize: 13, marginBottom: 14 }}>
+      {lang === 'ru' ? 'Израильских гонщиков пока нет' : 'No Israeli riders yet'}
+    </div>
+  )
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <div style={{ fontSize: 10, color: MUTED, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 8 }}>
+        🇮🇱 {ilRiders.length} {lang === 'ru' ? 'израильских из' : 'Israeli of'} {totalRiders} {lang === 'ru' ? 'глобально' : 'globally'}
+      </div>
+      {ilRiders.map(r => {
+        const videoId = ytId(r.youtubeUrl)
+        return (
+          <div key={r.rank} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}>
+            <span style={{ fontSize: 11, color: MUTED, width: 44, flexShrink: 0 }}>#{r.rank}/{totalRiders}</span>
+            <span style={{ flex: 1, fontSize: 13, color: TEXT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span>
+            {videoId && <YtPlayBtn onClick={() => onVideoClick(videoId)} />}
+            {r.pct && <span style={{ fontSize: 11, color: MUTED, flexShrink: 0 }}>{r.pct.toFixed(1)}%</span>}
+            <span style={{ color: GOLD, fontWeight: 700, fontSize: 13, flexShrink: 0 }}>{r.finalTimeStr}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function WestPistardsCard({ data, lang, onVideoClick }) {
+  const { current, permanent, stale, fetchedAt } = data
+  const link = {
+    display: 'inline-flex', alignItems: 'center', padding: '8px 16px', borderRadius: 8,
+    background: 'rgba(26,92,255,0.08)', border: `1px solid ${BLUE}50`,
+    color: BLUE, fontSize: 13, fontWeight: 600, textDecoration: 'none',
+  }
+  return (
+    <div style={{ background: CARD, borderRadius: 16, overflow: 'hidden', border: `2px solid ${BLUE}30` }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={current.planUrl} alt={current.name} loading="lazy" style={{ width: '100%', display: 'block' }} />
+      <div style={{ padding: '14px 16px 16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+          <div style={{ fontWeight: 800, fontSize: 17, color: TEXT, flex: 1 }}>🇫🇷 {current.name}</div>
+          {current.isOpen && (
+            <span style={{ background: 'rgba(0,255,153,0.15)', color: GREEN, border: `1px solid ${GREEN}40`, borderRadius: 20, padding: '2px 8px', fontSize: 11, fontWeight: 700 }}>
+              LIVE
+            </span>
+          )}
+        </div>
+        <div style={{ fontSize: 12, color: MUTED, marginBottom: 14 }}>
+          West Pistards Challenge
+          {current.deadline && ` · ${lang === 'ru' ? 'до' : 'until'} ${fmtDate(current.deadline)} · ${daysStatus(current.deadline)}`}
+        </div>
+
+        <WpRiders round={current} lang={lang} onVideoClick={onVideoClick} />
+
+        {permanent && (
+          <>
+            <div style={{ borderTop: `1px solid ${BORDER}`, paddingTop: 12, marginBottom: 8, fontWeight: 700, fontSize: 14 }}>
+              <a href={permanent.url} target="_blank" rel="noopener noreferrer" style={{ color: TEXT, textDecoration: 'none' }}>{permanent.name} ↗</a>
+            </div>
+            <WpRiders round={permanent} lang={lang} onVideoClick={onVideoClick} />
+          </>
+        )}
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <a href={current.url} target="_blank" rel="noopener noreferrer" style={link}>
+            {lang === 'ru' ? 'Полная таблица ↗' : 'Full standings ↗'}
+          </a>
+          {current.isOpen && (
+            <a href={new URL('/register', current.url).href} target="_blank" rel="noopener noreferrer" style={link}>
+              {lang === 'ru' ? 'Участвовать ↗' : 'Take part ↗'}
+            </a>
+          )}
+        </div>
+        {stale && (
+          <div style={{ fontSize: 11, color: MUTED, marginTop: 10 }}>
+            {lang === 'ru' ? 'Сайт организатора недоступен, данные от' : 'Organiser’s site is unavailable, data from'} {fmtDate(fetchedAt)}
+          </div>
+        )}
       </div>
     </div>
   )

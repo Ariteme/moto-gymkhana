@@ -20,7 +20,7 @@ def test_all_lap_times_are_positive(approved_results):
 
 def test_lap_times_are_plausible(approved_results):
     """Lap times must be between 10s and 600s. Outside this range = input error."""
-    bad = [r for r in approved_results if not (10 < float(r['lap_time']) < 600)]
+    bad = [r for r in approved_results if not (10 <= float(r['lap_time']) <= 600)]
     assert bad == [], (
         f"Results with implausible lap times (<10s or >600s): "
         f"{[(r['id'], r['lap_time']) for r in bad]}"
