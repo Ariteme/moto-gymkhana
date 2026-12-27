@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { CLUB_INFO, INSTAGRAM_URL, WHATSAPP_URL } from '@/lib/clubInfo'
 
 const CARD = '#101821', BORDER = '#1a2840', GREEN = '#00ff99', TEXT = '#dce8f4', MUTED = '#7a90a8'
@@ -27,12 +28,18 @@ export default function ClubInfo({ lang }) {
 
       <div style={{ ...card, padding: '4px 14px' }}>
         {info.schedule.map((s, i) => (
-          <div key={s.day + s.time} style={{
-            display: 'grid', gridTemplateColumns: '24px 90px minmax(80px, 1fr) auto', columnGap: 8, alignItems: 'center',
+          <div key={s.place} style={{
+            display: 'grid', gridTemplateColumns: '122px minmax(80px, 1fr) auto', columnGap: 8, alignItems: 'center',
             padding: '9px 0', borderTop: i ? `1px solid ${BORDER}` : 'none',
           }}>
-            <span style={{ color: MUTED }}>{s.day}</span>
-            <span style={{ fontWeight: 700, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{s.time}</span>
+            <div style={{ display: 'grid', gridTemplateColumns: '24px 90px', columnGap: 8, rowGap: 6 }}>
+              {s.times.map(([day, time]) => (
+                <Fragment key={day + time}>
+                  <span style={{ color: MUTED }}>{day}</span>
+                  <span style={{ fontWeight: 700, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{time}</span>
+                </Fragment>
+              ))}
+            </div>
             <span>{s.place}</span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end' }}>
               {s.spots.map(spot => (
@@ -42,7 +49,7 @@ export default function ClubInfo({ lang }) {
                 </LinkButton>
               ))}
             </div>
-            {s.note && <span style={{ gridColumn: '3 / -1', color: MUTED, fontSize: 12, marginTop: 4 }}>{s.note}</span>}
+            {s.note && <span style={{ gridColumn: '2 / -1', color: MUTED, fontSize: 12, marginTop: 4 }}>{s.note}</span>}
           </div>
         ))}
       </div>
