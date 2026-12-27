@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useLang, LangSwitcher } from '@/lib/LangContext'
+import UserMenu from '@/app/components/UserMenu'
 import { i18n } from '@/lib/i18n'
 
 const BG = '#07090f'
@@ -73,6 +74,7 @@ export default function News() {
               <a href="https://t.me/moto_israel" target="_blank" rel="noopener noreferrer" style={{ color: MUTED }}>{T.news_source}</a>
             </div>
           </div>
+          <UserMenu />
           <LangSwitcher />
         </div>
       </div>

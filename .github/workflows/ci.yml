@@ -64,7 +64,11 @@ jobs:
           APP_URL: https://moto-gymkhana.vercel.app
         run: pytest tests/ -v --tb=short
 
-      # 8. Verify Next.js builds successfully
+      # 8. Check who may read and write what, on a throwaway Postgres in Docker
+      - name: Database access checks
+        run: tests/db/run.sh
+
+      # 9. Verify Next.js builds successfully
       - name: Build (Next.js)
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}

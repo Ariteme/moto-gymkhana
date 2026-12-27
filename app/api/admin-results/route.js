@@ -1,37 +1,32 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
-
-function adminClient() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.SUPABASE_SERVICE_ROLE_KEY
-  )
-}
-
-async function isAdmin(request) {
-  const auth = request.headers.get('authorization')
-  if (!auth?.startsWith('Bearer ')) return false
-  const { data: { user }, error } = await adminClient().auth.getUser(auth.slice(7))
-  if (error || !user?.email) return false
-  const emails = (process.env.ADMIN_EMAILS || '')
-    .split(',').map(e => e.trim().toLowerCase()).filter(Boolean)
-  return emails.includes(user.email.toLowerCase())
-}
+import { adminClient, isAdmin } from '@/lib/admin'
 
 async function changeResult(request, change) {
   if (!await isAdmin(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  const { id } = await request.json().catch(() => ({}))
-  if (!id) return NextResponse.json({ error: 'ID required' }, { status: 400 })
+  const body = await request.json().catch(() => ({}))
+  if (!body.id) return NextResponse.json({ error: 'ID required' }, { status: 400 })
 
-  const { data, error } = await change(adminClient().from('results')).eq('id', id).select('id')
+  const { data, error } = await change(adminClient().from('results'), body).eq('id', body.id).select('id')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   if (!data.length) return NextResponse.json({ error: 'Result not found' }, { status: 404 })
   return NextResponse.json({ ok: true })
 }
 
-// PATCH  { id }  → approve result
+// GET  → all results, including unapproved ones that the public key cannot read
+export async function GET(request) {
+  if (!await isAdmin(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const { data, error } = await adminClient().from('results')
+    .select('id, map_name, lap_time, bike, youtube_url, approved, rejected, reject_reason, created_at, riders(name, id)')
+    .order('created_at', { ascending: false })
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  return NextResponse.json({ results: data })
+}
+
+// PATCH  { id }  → approve;  { id, reject: true, reason }  → reject
 export async function PATCH(request) {
-  return changeResult(request, results => results.update({ approved: true }))
+  return changeResult(request, (results, { reject, reason }) => results.update(reject
+    ? { approved: false, rejected: true, reject_reason: String(reason || '').trim().slice(0, 300) || null }
+    : { approved: true, rejected: false, reject_reason: null }))
 }
 
 // DELETE  { id }  → delete result

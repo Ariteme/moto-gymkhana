@@ -2,6 +2,7 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import { takeReturnPath } from '@/lib/AuthContext'
 
 export default function AuthCallback() {
   const router = useRouter()
@@ -9,8 +10,8 @@ export default function AuthCallback() {
     const code = new URL(window.location.href).searchParams.get('code')
     const exchange = code
       ? supabase.auth.exchangeCodeForSession(code)
-      : Promise.resolve()
-    exchange.finally(() => router.replace('/'))
+      : supabase.auth.getSession()
+    exchange.finally(() => router.replace(takeReturnPath()))
   }, [router])
 
   return (

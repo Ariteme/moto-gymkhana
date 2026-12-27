@@ -5,6 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { useLang, LangSwitcher } from '@/lib/LangContext'
+import UserMenu from '@/app/components/UserMenu'
 import { i18n } from '@/lib/i18n'
 import { GYMKHANA_MAPS, calcClass, CLASS_COLORS } from '@/lib/gymkhana'
 
@@ -159,6 +160,7 @@ export default function MapsPage() {
                 🗺 {lang === 'ru' ? 'Карты трасс' : 'Course Maps'}
               </h1>
             </div>
+            <UserMenu />
             <LangSwitcher />
           </div>
         </div>

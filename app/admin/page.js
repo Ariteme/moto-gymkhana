@@ -30,6 +30,8 @@ export default function Admin() {
 
   // Results tab
   const [data, setData] = useState([])
+  const [claims, setClaims] = useState([])
+  const [loadError, setLoadError] = useState(null)
 
   // Training tab
   const [trainingVideos, setTrainingVideos] = useState([])
@@ -53,14 +55,33 @@ export default function Admin() {
   const [mapSaving, setMapSaving] = useState(false)
 
 
+  // Returns the server's JSON; { error } if anything went wrong
+  const adminApi = async (path, method, body) => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      const res = await fetch(path, {
+        method,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
+        body: body && JSON.stringify(body),
+      })
+      const json = await res.json().catch(() => ({}))
+      return res.ok ? json : { error: json.error || `HTTP ${res.status}` }
+    } catch (err) {
+      return { error: err.message }
+    }
+  }
+
   const fetchAll = async () => {
-    const [{ data: results }, { data: riderRows }, { data: tvRows }, { data: mapRows }] = await Promise.all([
-      supabase.from('results').select('id, map_name, lap_time, bike, youtube_url, approved, created_at, riders(name, id)').order('created_at', { ascending: false }),
+    const [results, claimed, { data: riderRows }, { data: tvRows }, { data: mapRows }] = await Promise.all([
+      adminApi('/api/admin-results', 'GET'),
+      adminApi('/api/admin-claims', 'GET'),
       supabase.from('riders').select('id, name').order('name'),
       supabase.from('training_videos').select('*').order('created_at', { ascending: false }),
       supabase.from('maps').select('id, name, image_url').order('name'),
     ])
-    setData(results || [])
+    setLoadError(results.error || claimed.error || null)
+    if (results.results) setData(results.results)
+    if (claimed.claims) setClaims(claimed.claims)
     setRiders(riderRows || [])
     setTrainingVideos(tvRows || [])
     setMaps(mapRows || [])
@@ -87,28 +108,32 @@ export default function Admin() {
     if (isAdmin) fetchAll()
   }, [isAdmin])
 
-  // Returns an error message, or null on success
-  const changeResult = async (method, id) => {
-    const { data: { session } } = await supabase.auth.getSession()
-    const res = await fetch('/api/admin-results', {
-      method,
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
-      body: JSON.stringify({ id }),
-    })
-    if (res.ok) return null
-    const json = await res.json().catch(() => ({}))
-    return json.error || `HTTP ${res.status}`
+  const approve = async (id) => {
+    const { error } = await adminApi('/api/admin-results', 'PATCH', { id })
+    if (error) { alert('Approve failed: ' + error); return }
+    fetchAll()
   }
 
-  const approve = async (id) => {
-    const error = await changeResult('PATCH', id)
-    if (error) { alert('Approve failed: ' + error); return }
+  const reject = async (id) => {
+    const reason = prompt('Reason for the rider (optional):')
+    if (reason === null) return
+    const { error } = await adminApi('/api/admin-results', 'PATCH', { id, reject: true, reason })
+    if (error) { alert('Reject failed: ' + error); return }
+    fetchAll()
+  }
+
+  const answerClaim = async (claim, approve) => {
+    if (!confirm(approve
+      ? `Link "${claim.rider.name}" to ${claim.email}?\n\nThey will own all of this rider's runs.`
+      : `Refuse ${claim.email} as "${claim.rider.name}"?`)) return
+    const { error } = await adminApi('/api/admin-claims', 'POST', { userId: claim.userId, riderId: claim.rider.id, approve })
+    if (error) alert('Failed: ' + error)
     fetchAll()
   }
 
   const removeResult = async (id) => {
     if (!confirm('Delete this run?')) return
-    const error = await changeResult('DELETE', id)
+    const { error } = await adminApi('/api/admin-results', 'DELETE', { id })
     if (error) { alert('Delete failed: ' + error); return }
     fetchAll()
   }
@@ -254,13 +279,15 @@ export default function Admin() {
     <div style={{ fontSize: 48, marginBottom: 12 }}>⛔</div>
     <div style={{ fontSize: 18, fontWeight: 700, color: TEXT, marginBottom: 6 }}>Access denied</div>
     <div style={{ fontSize: 13, color: MUTED, marginBottom: 24 }}>{user.email}</div>
+    <Link href="/" style={{ display: 'block', color: TEXT, marginBottom: 16, textDecoration: 'underline' }}>Back to the site</Link>
     <button onClick={signOut} style={{ padding: '10px 22px', background: 'transparent', border: `1px solid ${BORDER}`, color: MUTED, borderRadius: 9, fontSize: 14, cursor: 'pointer' }}>
       Sign out
     </button>
   </>)
 
   /* ── ADMIN PANEL ── */
-  const pending = data.filter(r => !r.approved)
+  const pending = data.filter(r => !r.approved && !r.rejected)
+  const rejected = data.filter(r => r.rejected)
   const approved = data.filter(r => r.approved)
 
   return (
@@ -284,7 +311,7 @@ export default function Admin() {
           {/* Tabs */}
           <div style={{ display: 'flex', gap: 4 }}>
             {[
-              { key: 'results', label: `Results${pending.length ? ` (${pending.length}⚠)` : ''}` },
+              { key: 'results', label: `Results${pending.length + claims.length ? ` (${pending.length + claims.length}⚠)` : ''}` },
               { key: 'training', label: `Training (${trainingVideos.length})` },
               { key: 'tools', label: 'Tools' },
               { key: 'stats', label: 'Stats' },
@@ -312,10 +339,32 @@ export default function Admin() {
               <Stat value={approved.length} label="Approved" color={GREEN} />
               <Stat value={data.length} label="Total" color={MUTED} />
             </div>
+            {loadError && <div role="alert" style={{ color: RED, marginBottom: 20 }}>Could not load everything: {loadError}</div>}
+            {claims.length > 0 && (
+              <>
+                <SectionTitle>&quot;This is me&quot; requests ({claims.length})</SectionTitle>
+                {claims.map(c => (
+                  <div key={c.userId} style={{ background: CARD, border: `1px solid ${BORDER}`, borderLeft: `3px solid ${ORANGE}`, borderRadius: 12, padding: 14, marginBottom: 10 }}>
+                    <div style={{ fontWeight: 700, fontSize: 16 }}>{c.rider.name}</div>
+                    <div style={{ fontSize: 13, color: MUTED, margin: '4px 0 12px', overflowWrap: 'anywhere' }}>{[c.accountName, c.email].filter(Boolean).join(' · ')}</div>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button onClick={() => answerClaim(c, true)} style={{ flex: 1, padding: '10px 14px', background: `${GREEN}15`, border: `1px solid ${GREEN}40`, borderRadius: 9, color: GREEN, fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>✓ Confirm</button>
+                      <button onClick={() => answerClaim(c, false)} style={{ padding: '10px 14px', background: 'transparent', border: `1px solid ${BORDER}`, borderRadius: 9, color: RED, fontSize: 14, cursor: 'pointer' }}>Refuse</button>
+                    </div>
+                  </div>
+                ))}
+              </>
+            )}
             {pending.length > 0 && (
               <>
                 <SectionTitle>Pending approval ({pending.length})</SectionTitle>
-                {pending.map(r => <ResultCard key={r.id} r={r} onApprove={() => approve(r.id)} onDelete={() => removeResult(r.id)} />)}
+                {pending.map(r => <ResultCard key={r.id} r={r} onApprove={() => approve(r.id)} onReject={() => reject(r.id)} onDelete={() => removeResult(r.id)} />)}
+              </>
+            )}
+            {rejected.length > 0 && (
+              <>
+                <SectionTitle style={{ marginTop: 28 }}>Rejected ({rejected.length})</SectionTitle>
+                {rejected.map(r => <ResultCard key={r.id} r={r} onApprove={() => approve(r.id)} onDelete={() => removeResult(r.id)} />)}
               </>
             )}
             {approved.length > 0 && (
@@ -633,7 +682,7 @@ const inputSt = {
   outline: 'none', boxSizing: 'border-box', fontSize: 15,
 }
 
-function ResultCard({ r, onApprove, onDelete }) {
+function ResultCard({ r, onApprove, onReject, onDelete }) {
   const date = new Date(r.created_at).toLocaleDateString('en-IL', { day: 'numeric', month: 'short', year: 'numeric' })
   return (
     <div style={{ background: CARD, borderRadius: 12, marginBottom: 10, border: `1px solid ${BORDER}`, borderLeft: `3px solid ${r.approved ? GREEN : ORANGE}`, overflow: 'hidden' }}>
@@ -642,11 +691,12 @@ function ResultCard({ r, onApprove, onDelete }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
             <span style={{ fontWeight: 700, fontSize: 16, color: TEXT }}>{r.riders?.name}</span>
             <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, background: r.approved ? `${GREEN}18` : `${ORANGE}18`, color: r.approved ? GREEN : ORANGE, border: `1px solid ${r.approved ? GREEN + '40' : ORANGE + '40'}` }}>
-              {r.approved ? '✓ Approved' : '● Pending'}
+              {r.approved ? '✓ Approved' : r.rejected ? '✕ Rejected' : '● Pending'}
             </span>
           </div>
           <div style={{ fontSize: 13, color: MUTED, marginBottom: 2 }}>🏁 {r.map_name}{r.bike ? ` · 🏍 ${r.bike}` : ''}</div>
           <div style={{ fontSize: 12, color: MUTED }}>{date}</div>
+          {r.reject_reason && <div style={{ fontSize: 13, color: TEXT, marginTop: 4 }}>Reason: {r.reject_reason}</div>}
         </div>
         <div style={{ color: GREEN, fontWeight: 800, fontSize: 22, flexShrink: 0 }}>{Number(r.lap_time).toFixed(2)}s</div>
       </div>
@@ -654,6 +704,11 @@ function ResultCard({ r, onApprove, onDelete }) {
         {!r.approved && (
           <button onClick={onApprove} style={{ flex: 1, padding: '11px 16px', background: `${GREEN}15`, border: 'none', borderRight: `1px solid ${BORDER}`, color: GREEN, fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
             ✓ Approve
+          </button>
+        )}
+        {onReject && (
+          <button onClick={onReject} style={{ padding: '11px 16px', background: 'transparent', border: 'none', borderRight: `1px solid ${BORDER}`, color: ORANGE, fontWeight: 600, fontSize: 14, cursor: 'pointer' }}>
+            Reject
           </button>
         )}
         {r.youtube_url && (
