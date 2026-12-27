@@ -87,16 +87,29 @@ export default function Admin() {
     if (isAdmin) fetchAll()
   }, [isAdmin])
 
+  // Returns an error message, or null on success
+  const changeResult = async (method, id) => {
+    const { data: { session } } = await supabase.auth.getSession()
+    const res = await fetch('/api/admin-results', {
+      method,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
+      body: JSON.stringify({ id }),
+    })
+    if (res.ok) return null
+    const json = await res.json().catch(() => ({}))
+    return json.error || `HTTP ${res.status}`
+  }
+
   const approve = async (id) => {
-    const { error } = await supabase.from('results').update({ approved: true }).eq('id', id)
-    if (error) { alert('Approve failed: ' + error.message); return }
+    const error = await changeResult('PATCH', id)
+    if (error) { alert('Approve failed: ' + error); return }
     fetchAll()
   }
 
   const removeResult = async (id) => {
     if (!confirm('Delete this run?')) return
-    const { error } = await supabase.from('results').delete().eq('id', id)
-    if (error) { alert('Delete failed: ' + error.message); return }
+    const error = await changeResult('DELETE', id)
+    if (error) { alert('Delete failed: ' + error); return }
     fetchAll()
   }
 
