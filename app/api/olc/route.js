@@ -59,7 +59,8 @@ async function fetchRounds() {
       round: roundMatch ? parseInt(roundMatch[1], 10) : null,
       startDate: dates[0],
       endDate: dates[1],
-      mapUrl: mapMatch[0].trim(),
+      mapUrl: mapMatch[0].trim().replace(/^http:/, 'https:'),
+      url: `${BASE}/Competitions.php?hname=OnLineZawody_vOnLineProcentoweBest_handler&fk0=${id}&master_viewmode=0`,
       isCurrent: start <= now && now <= end,
     })
   }
@@ -85,6 +86,7 @@ async function fetchIlResults(id) {
   const rows = html.match(/<tr[^>]*>[\s\S]*?<\/tr>/g) || []
   const ilRiders = []
   let totalRiders = 0
+  let leaderTimeStr = null
 
   for (const row of rows) {
     const riderIdMatch = row.match(/RidersList[^"']*?fk0=(\d+)/)
@@ -92,6 +94,10 @@ async function fetchIlResults(id) {
     if (!riderIdMatch || !flagMatch) continue
 
     totalRiders++
+    // Time, then the result with penalties, which the ranking uses
+    const times = row.match(/\d+:\d{2}\.\d{3}/g) || []
+    const result = times[1] ?? times[0]
+    if (totalRiders === 1) leaderTimeStr = result ?? null
 
     if (flagMatch[1] !== 'il') continue
 
@@ -103,9 +109,6 @@ async function fetchIlResults(id) {
     const name = nameCell.split(' Israel')[0].trim()
     const cityMatch = nameCell.match(/\(([^)]+)\)/)
 
-    // Time, then the result with penalties, which the ranking uses
-    const times = row.match(/\d+:\d{2}\.\d{3}/g) || []
-    const result = times[1] ?? times[0]
     const pctMatch = row.match(/(\d+\.\d+)%/)
 
     // Bike: not name/location, not a rank number, not a time, not a date, not a percentage
@@ -130,7 +133,7 @@ async function fetchIlResults(id) {
     })
   }
 
-  return { ilRiders, totalRiders }
+  return { ilRiders, totalRiders, leaderTimeStr }
 }
 
 export async function GET(request) {
